@@ -18,16 +18,17 @@ Requires Home Assistant 2025.8 or newer.
 For each station there is one device with:
 
 - a **weather entity** with the station's current values and a daily and a
-  twice-daily forecast;
+  twice-daily forecast, with the "feels like" temperature of each period;
 - **sensors** for everything the station reports: temperature, dew point,
   heat index, wind chill, humidity, pressure, wind speed, gust and direction,
   rain rate, rain today, solar radiation and UV index;
-- sensors the integration works out from the station's recent history:
-  **rain in the last hour** and **in the last 24 hours**, the **pressure
-  change over 3 hours** and its **tendency** (falling quickly, falling,
-  steady, rising, rising quickly);
+- sensors the integration works out from the station's history: **rain in
+  the last hour**, **in the last 24 hours** and **this month**, the
+  **pressure change over 3 hours** and its **tendency** (falling quickly,
+  falling, steady, rising, rising quickly);
 - today's **highs and lows** and **yesterday's rain** from the station's
-  daily summary;
+  daily summary (the highs of humidity, pressure, solar radiation and UV
+  index are there too, off by default);
 - **sunrise, sunset and moon phase**, and the forecast for the running
   12-hour period (summary, temperature, rain chance and amount);
 - a **Station offline** binary sensor, and a repair issue after an hour of
@@ -93,8 +94,9 @@ Underground rejects the key, Home Assistant asks for a new one.
 ## API calls
 
 A PWS key allows about 1500 calls a day and 30 a minute. One station uses
-about 435 a day: the observation every 5 minutes, the daily summary every 15,
-the forecast every 30, and yesterday's history twice a day.
+about 437 a day: the observation every 5 minutes, the daily summary every 15,
+the forecast every 30, and yesterday's history and the month's daily history
+twice a day each.
 
 With the fallback option on, a silent station costs one extra call every 5
 minutes once a nearby station answers (288 a day), because the station that
@@ -126,14 +128,58 @@ off until you enable them, snow in the forecast is in centimetres, and the
 forecast language starts from your Home Assistant language. Latitude and
 longitude are taken from the station.
 
-## Good to know
+## Data updates
+
+| Data | How often |
+| --- | --- |
+| Current observation | every 5 minutes |
+| Daily summary (today's highs and lows, yesterday's rain) | every 15 minutes |
+| Forecast | every 30 minutes; after a failed refresh, every 5 minutes, and the last forecast stays in use for an hour |
+| Yesterday's history and the month's daily history | after midnight and again after 00:30 (station time); a failed read is tried again an hour later |
+
+The station uploads to Weather Underground on its own schedule, often every
+few minutes, so a reading can be up to that much older than the refresh.
+
+## Known limitations
 
 - While your station is silent, its sensors and the weather entity are
   unavailable, the forecast included. The Station offline sensor and the
   sunrise, sunset and forecast sensors stay. With the fallback option on,
-  a nearby station fills in, except for rain today and in the last 24 hours,
-  which only ever come from your station.
+  a nearby station fills in, except for rain today, in the last 24 hours and
+  this month, which only ever come from your station.
+- The API stops answering for a station an hour after its last upload, so
+  Station offline turns on about an hour after the station goes quiet.
+- The forecast sensors per period are named after the period in the API's
+  words ("Tuesday night"), in the forecast language, so their names change
+  every day.
 - Fog is shown once the air has stayed saturated and calm for 15 minutes.
+- The solar sensor calibration needs a week of mostly clear days to start,
+  and only learns while the forecast has little cloud.
+- Only English and Bulgarian translations ship with the integration.
+
+## Troubleshooting
+
+| What you see | What to check |
+| --- | --- |
+| "Weather Underground does not accept this API key" when adding the station | The key from your API keys page, not the station key or password. |
+| "No recent observation for this station" when adding it | The station ID (case does not matter) and that the station uploaded in the last hour. |
+| Home Assistant asks for a new API key | Weather Underground rejected the saved one. Enter a valid key in the notice; the integration resumes by itself. |
+| All station sensors unavailable, Station offline on | The station is not uploading. Check its power, network and the Weather Underground dashboard. |
+| All sensors unavailable, Station offline off | Home Assistant cannot reach the API. It keeps trying every 5 minutes. |
+| Rain in the last 24 hours or this month stays unknown | The station's history could not be read; it is tried again an hour later. |
+
+For more detail, turn on debug logging on the integration's page, or download
+its diagnostics there. The API key and the station's position are left out of
+the diagnostics.
+
+## Removing the integration
+
+1. Go to **Settings > Devices & services**, open **Weather Underground PWS**
+   and delete the station. Its entities, the repair notice and the stored
+   solar calibration go with it.
+2. If you installed with HACS, remove the integration there; otherwise
+   delete `custom_components/pws_wunderground`.
+3. Restart Home Assistant.
 
 ## Development
 

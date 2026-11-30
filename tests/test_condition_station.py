@@ -325,6 +325,7 @@ async def test_calibration_learns_the_smoothed_ratio(
     mock_api(aioclient_mock)
     await setup_entry(hass, config_entry)
     observations = config_entry.runtime_data.observations
+    observations.forecast = None  # no forecast: learning is not held back
     base = load_fixture("current.json")["observations"][0]
     lat, lon = base["lat"], base["lon"]
     noon = int(datetime(2026, 6, 20, 10, 0, tzinfo=UTC).timestamp())
@@ -341,3 +342,40 @@ async def test_calibration_learns_the_smoothed_ratio(
             }
         )
     assert observations.calibration.daily_max == {"2026-06-20": pytest.approx(0.6)}
+
+
+@pytest.mark.parametrize(("cloud_cover", "learns"), [(83, False), (20, True)])
+async def test_calibration_learns_only_on_clear_days(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+    cloud_cover: int,
+    learns: bool,
+) -> None:
+    """A cloudy forecast keeps a bright moment out of the calibration."""
+    from datetime import UTC, datetime
+
+    from custom_components.pws_wunderground.condition import (
+        clear_sky_radiation,
+        sun_elevation,
+    )
+
+    forecast = load_fixture("forecast.json")
+    forecast["daypart"][0]["cloudCover"][1] = cloud_cover  # the running period
+    mock_api(aioclient_mock, forecast=forecast)
+    await setup_entry(hass, config_entry)
+    observations = config_entry.runtime_data.observations
+    base = load_fixture("current.json")["observations"][0]
+    epoch = int(datetime(2026, 6, 20, 10, 0, tzinfo=UTC).timestamp())
+    elevation = sun_elevation(
+        base["lat"], base["lon"], datetime.fromtimestamp(epoch, UTC)
+    )
+    observations._remember(
+        {
+            "epoch": epoch,
+            "lat": base["lat"],
+            "lon": base["lon"],
+            "solarRadiation": 0.8 * clear_sky_radiation(elevation),
+        }
+    )
+    assert bool(observations.calibration.daily_max) is learns

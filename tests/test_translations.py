@@ -89,3 +89,35 @@ def test_icons_belong_to_entities() -> None:
     by_key = {description.key: description for description in DESCRIPTIONS}
     for key, entry in icons["sensor"].items():
         assert set(entry.get("state", {})) <= set(by_key[key].options or [])
+
+
+def test_exceptions_are_translated() -> None:
+    """Every translation key the code raises with exists in each language."""
+    import re
+
+    used: set[str] = set()
+    for path in COMPONENT.glob("*.py"):
+        used |= set(
+            re.findall(
+                r'translation_domain=DOMAIN,\s*translation_key="([a-z_]+)"',
+                path.read_text(),
+            )
+        )
+    assert used, "no translated exception found"
+    for language in LANGUAGES:
+        exceptions = _load(f"translations/{language}.json")["exceptions"]
+        assert used <= set(exceptions), language
+
+
+def test_period_names_have_the_placeholder() -> None:
+    """Names of the per-period forecast sensors carry {period} in every language."""
+    for language in LANGUAGES:
+        names = _load(f"translations/{language}.json")["entity"]["sensor"]
+        for description in FORECAST_PERIOD_SENSORS:
+            assert "{period}" in names[description.key]["name"], language
+
+
+def test_manifest_categories() -> None:
+    """The manifest names its category, as HACS and Home Assistant ask."""
+    manifest = _load("manifest.json")
+    assert manifest["categories"] == ["weather_alerts.forecasts"]

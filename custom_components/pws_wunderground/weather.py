@@ -226,9 +226,8 @@ class PwsWeather(PwsEntity[ObservationCoordinator], WeatherEntity):
 
     # Forecast ----------------------------------------------------------------
 
-    @staticmethod
     def _period(
-        forecast: Forecast, period: int, start: float, **fields: Any
+        self, forecast: Forecast, period: int, start: float, **fields: Any
     ) -> WeatherForecast:
         """Return what the daily and twice-daily entries share."""
         bearing = forecast.daypart("windDirection", period)
@@ -243,9 +242,24 @@ class PwsWeather(PwsEntity[ObservationCoordinator], WeatherEntity):
             "cloud_coverage": forecast.daypart("cloudCover", period),
             "wind_bearing": bearing,
             "native_wind_speed": forecast.daypart("windSpeed", period),
+            "native_apparent_temperature": self._feels_like(forecast, period),
         }
         entry.update(fields)  # type: ignore[typeddict-item]
         return entry
+
+    def _feels_like(self, forecast: Forecast, period: int) -> float | None:
+        """Return the forecast wind chill or heat index, where one applies."""
+        temperature = forecast.daypart("temperature", period)
+        if not isinstance(temperature, (int, float)):
+            return None
+        unit = 0 if self.coordinator.metric else 1
+        wind_chill = forecast.daypart("temperatureWindChill", period)
+        heat_index = forecast.daypart("temperatureHeatIndex", period)
+        if temperature <= WIND_CHILL_MAX[unit] and wind_chill is not None:
+            return float(wind_chill)
+        if temperature >= HEAT_INDEX_MIN[unit] and heat_index is not None:
+            return float(heat_index)
+        return float(temperature)
 
     async def async_forecast_daily(self) -> list[WeatherForecast] | None:
         """Return one entry per day.

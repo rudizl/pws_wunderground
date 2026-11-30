@@ -57,6 +57,9 @@
       "precipitation_rate": {
         "default": "mdi:weather-rainy"
       },
+      "precipitation_this_month": {
+        "default": "mdi:calendar-month"
+      },
       "precipitation_today": {
         "default": "mdi:umbrella"
       },
@@ -101,6 +104,9 @@
       },
       "uv_index": {
         "default": "mdi:sunglasses"
+      },
+      "uv_index_high_today": {
+        "default": "mdi:sun-wireless"
       },
       "weather_summary": {
         "default": "mdi:text-box-outline"

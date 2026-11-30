@@ -26,3 +26,7 @@ What the captures settle:
   `apikey is not authorized for this product`.
 - `Cache-Control`: current `max-age=0..5`, daily summary and recent history
   `max-age=900`, forecast up to its `expirationTimeUtc`, history 86400.
+
+`history_daily_month.json` was captured later, on 30 November 2026 at 23:10
+local time: `history/daily` with `startDate=20261101&endDate=20261129`, one
+record per day. The range is limited to 31 days; a longer one answers 400.

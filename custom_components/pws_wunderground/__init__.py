@@ -35,6 +35,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PwsConfigEntry) -> bool:
     observations = ObservationCoordinator(hass, entry, client)
     summaries = SummaryCoordinator(hass, entry, client)
     forecast = ForecastCoordinator(hass, entry, client, observations)
+    observations.forecast = forecast
 
     await observations.async_prepare()
     await observations.async_refresh()
@@ -46,7 +47,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: PwsConfigEntry) -> bool:
         # keep the entry from loading; anything else is retried by Home
         # Assistant
         if not isinstance(getattr(error, "__cause__", None), WundergroundNoDataError):
-            raise ConfigEntryNotReady(str(error)) from error
+            raise ConfigEntryNotReady(
+                translation_domain=DOMAIN,
+                translation_key="setup_failed",
+                translation_placeholders={"error": str(error)},
+            ) from error
 
     # These two have their own entities to mark unavailable when they fail
     await asyncio.gather(summaries.async_refresh(), forecast.async_refresh())

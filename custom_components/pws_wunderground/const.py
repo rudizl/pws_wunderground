@@ -29,6 +29,9 @@ FORECAST_GRACE: Final = timedelta(minutes=60)
 # nothing about who is reporting now; the answer of each station does.)
 NEARBY_MAX_AGE: Final = timedelta(hours=24)
 NEARBY_TRIES: Final = 3
+# The radiation calibration learns only while the forecast cloud cover of
+# the running period is at most this (%)
+CALIBRATION_MAX_CLOUD_COVER: Final = 30
 # Fog only counts once the air has stayed saturated and calm this long
 FOG_HOLD: Final = timedelta(minutes=15)
 # A repair issue is raised after the own station has been silent this long

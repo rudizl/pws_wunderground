@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.1.0
+
+- Rain this month: a new sensor, from the station's daily history (one call
+  after midnight and one after 00:30) plus today's rain.
+- Today's highest solar radiation and UV index from the daily summary, off by
+  default like the other highs.
+- The forecast of the weather entity carries the "feels like" temperature of
+  each period: the wind chill in the cold, the heat index in the heat.
+- The solar sensor calibration only learns while the forecast for the running
+  period has at most 30% cloud.
+- Error messages are translated (English and Bulgarian).
+- The names of the forecast sensors per period come from the translations,
+  with the period's name in them.
+- README: data updates, known limitations, troubleshooting and removal.
+- The manifest names its categories; CI uses the current GitHub actions.
+
 ## v1.0.1
 
 Fixes from a review of 1.0.0.
