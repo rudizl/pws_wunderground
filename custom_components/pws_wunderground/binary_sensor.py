@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.binary_sensor import (
-    DOMAIN as BINARY_SENSOR_DOMAIN,
+from homeassistant.components.binary_sensor import (  # type: ignore[attr-defined,unused-ignore]
     BinarySensorDeviceClass,
     BinarySensorEntity,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -45,7 +44,7 @@ class StationOfflineSensor(PwsEntity[ObservationCoordinator], BinarySensorEntity
     def __init__(self, coordinator: ObservationCoordinator) -> None:
         """Set up the sensor."""
         super().__init__(
-            coordinator, BINARY_SENSOR_DOMAIN, "station_offline", "station_offline"
+            coordinator, Platform.BINARY_SENSOR, "station_offline", "station_offline"
         )
 
     @property

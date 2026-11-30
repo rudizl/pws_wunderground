@@ -94,13 +94,27 @@ Underground rejects the key, Home Assistant asks for a new one.
 
 A PWS key allows about 1500 calls a day and 30 a minute. One station uses
 about 435 a day: the observation every 5 minutes, the daily summary every 15,
-the forecast every 30, and yesterday's history twice a day. With the fallback
-option on, a silent station costs up to 288 more a day while it lasts.
+the forecast every 30, and yesterday's history twice a day.
+
+With the fallback option on, a silent station costs one extra call every 5
+minutes once a nearby station answers (288 a day), because the station that
+worked last time is asked first. Until one answers, up to three are asked per
+refresh, so a whole day with every station around silent would be about 1300
+calls.
 
 ## Coming from wundergroundpws
 
-The entity IDs are the same as in the `wundergroundpws` integration, so
-dashboards, automations and long-term statistics carry over:
+The entity IDs of the station's sensors and the weather entity are the same
+as in the `wundergroundpws` integration, so dashboards, automations and
+long-term statistics carry over.
+
+The forecast sensors per 12-hour period are numbered by day here: `_0d` is
+today, `_0n` tonight, `_1d` tomorrow, up to `_4n`. Recent `wundergroundpws`
+releases numbered them by period instead (`_0d`, `_1n`, `_2d` up to `_9n`),
+so on an install created with those, `_1n` was tonight and is tomorrow night
+here. Check the dashboards and automations that use them.
+
+To move over:
 
 1. Note which forecast sensors you use.
 2. Remove the `wundergroundpws` integration and its files.
@@ -108,8 +122,18 @@ dashboards, automations and long-term statistics carry over:
 4. Enable the forecast sensors you noted.
 
 What is different: values always come with decimals, the forecast sensors are
-off until you enable them, and the forecast language starts from your Home
-Assistant language. Latitude and longitude are taken from the station.
+off until you enable them, snow in the forecast is in centimetres, and the
+forecast language starts from your Home Assistant language. Latitude and
+longitude are taken from the station.
+
+## Good to know
+
+- While your station is silent, its sensors and the weather entity are
+  unavailable, the forecast included. The Station offline sensor and the
+  sunrise, sunset and forecast sensors stay. With the fallback option on,
+  a nearby station fills in, except for rain today and in the last 24 hours,
+  which only ever come from your station.
+- Fog is shown once the air has stayed saturated and calm for 15 minutes.
 
 ## Development
 

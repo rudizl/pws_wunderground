@@ -67,7 +67,11 @@ async def test_user_flow_creates_entry(
     [
         ("bg", "BG", "bg-BG"),
         ("en", "GB", "en-GB"),
-        ("en", None, "en-GB"),  # the first English one in the API's list
+        ("en", None, "en-US"),
+        ("es", None, "es-ES"),
+        ("nb", "NO", "no-NO"),
+        ("id", "ID", "in-ID"),
+        ("en-GB", "US", "en-GB"),
         ("pt-BR", "BR", "pt-BR"),
         ("de", "AT", "de-DE"),
         ("xx", "XX", "en-US"),

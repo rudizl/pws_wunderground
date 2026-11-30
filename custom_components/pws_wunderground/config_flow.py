@@ -54,15 +54,23 @@ API_KEY_SCHEMA = vol.Schema({vol.Required(CONF_API_KEY): _API_KEY})
 PLACEHOLDERS = {"api_keys_url": API_KEYS_URL}
 
 
+# Home Assistant language codes the API spells differently
+LANGUAGE_ALIASES = {"nb": "no", "nn": "no", "id": "in", "he": "he"}
+# The variant to use when the country does not settle it
+PREFERRED_VARIANT = {"en": "en-US", "es": "es-ES", "pt": "pt-PT", "fr": "fr-FR"}
+
+
 def default_language(hass: HomeAssistant) -> str:
     """Pick the forecast language closest to the language of Home Assistant."""
-    language, country = hass.config.language, hass.config.country
-    wanted = language if "-" in language else f"{language}-{country}"
-    if wanted in FORECAST_LANGUAGES:
-        return wanted
-    prefix = language.split("-")[0] + "-"
+    language, _, region = hass.config.language.partition("-")
+    language = LANGUAGE_ALIASES.get(language, language)
+    for country in (region, hass.config.country):
+        if country and (code := f"{language}-{country.upper()}") in FORECAST_LANGUAGES:
+            return code
+    if language in PREFERRED_VARIANT:
+        return PREFERRED_VARIANT[language]
     return next(
-        (code for code in FORECAST_LANGUAGES if code.startswith(prefix)),
+        (code for code in FORECAST_LANGUAGES if code.startswith(f"{language}-")),
         DEFAULT_LANGUAGE,
     )
 
@@ -121,7 +129,10 @@ class PwsConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
         return self.async_show_form(
             step_id="user",
-            data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(  # type: ignore[arg-type,unused-ignore]
+                USER_SCHEMA,  # type: ignore[arg-type,unused-ignore]
+                user_input,
+            ),
             errors=errors,
             description_placeholders=PLACEHOLDERS,
         )
@@ -166,7 +177,7 @@ class PwsConfigFlow(ConfigFlow, domain=DOMAIN):
             errors["base"] = error or "cannot_connect"
         return self.async_show_form(
             step_id=step_id,
-            data_schema=API_KEY_SCHEMA,
+            data_schema=API_KEY_SCHEMA,  # type: ignore[arg-type,unused-ignore]
             errors=errors,
             description_placeholders={**PLACEHOLDERS, "station": station_id},
         )
@@ -197,7 +208,8 @@ class PwsOptionsFlow(OptionsFlowWithReload):
         )
         return self.async_show_form(
             step_id="init",
-            data_schema=self.add_suggested_values_to_schema(
-                schema, self.config_entry.options
+            data_schema=self.add_suggested_values_to_schema(  # type: ignore[arg-type,unused-ignore]
+                schema,  # type: ignore[arg-type,unused-ignore]
+                self.config_entry.options,
             ),
         )

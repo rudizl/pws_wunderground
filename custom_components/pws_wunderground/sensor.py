@@ -8,7 +8,6 @@ from datetime import datetime
 from typing import Any, Final
 
 from homeassistant.components.sensor import (
-    DOMAIN as SENSOR_DOMAIN,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
@@ -19,6 +18,7 @@ from homeassistant.const import (
     PERCENTAGE,
     UV_INDEX,
     EntityCategory,
+    Platform,
     UnitOfIrradiance,
     UnitOfLength,
     UnitOfPrecipitationDepth,
@@ -61,6 +61,11 @@ RAIN_RATE: Final[UnitPair] = (
 PRESSURE: Final[UnitPair] = (UnitOfPressure.MBAR, UnitOfPressure.INHG)
 PRESSURE_CHANGE: Final[UnitPair] = (UnitOfPressure.HPA, UnitOfPressure.INHG)
 ALTITUDE: Final[UnitPair] = (UnitOfLength.METERS, UnitOfLength.FEET)
+# The forecast gives snow in centimetres, not millimetres, in metric units
+SNOW: Final[UnitPair] = (
+    UnitOfPrecipitationDepth.CENTIMETERS,
+    UnitOfPrecipitationDepth.INCHES,
+)
 
 QC_STATES: Final = {-1: "not_checked", 0: "suspect", 1: "passed"}
 COMPASS_POINTS: Final = (
@@ -83,6 +88,9 @@ class PwsSensorDescription(SensorEntityDescription):
     value: Callable[[Any], Value]
     attributes: Callable[[Any], dict[str, Any]] | None = None
     units: UnitPair | None = None
+    own_station_only: bool = False
+    """Unavailable while a fallback station is read (its totals would mix
+    into this station's long-term statistics)."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -115,7 +123,9 @@ def _summarized(field: str, days_ago: int = 0) -> Callable[[SummaryCoordinator],
 
 
 def _today(field: str) -> Callable[[ForecastCoordinator], Any]:
-    return lambda coordinator: coordinator.data.daily(field)
+    return lambda coordinator: coordinator.data.daily(
+        field, coordinator.data.today(dt_util.utcnow())
+    )
 
 
 def _current(field: str) -> Callable[[ForecastCoordinator], Value]:
@@ -218,6 +228,7 @@ OBSERVATION_SENSORS: Final[tuple[PwsSensorDescription, ...]] = (
         SensorDeviceClass.PRECIPITATION,
         RAIN,
         state_class=SensorStateClass.TOTAL_INCREASING,
+        own_station_only=True,
     ),
     PwsSensorDescription(
         key="precipitation_last_hour",
@@ -487,7 +498,7 @@ FORECAST_PERIOD_SENSORS: Final[tuple[ForecastSensorDescription, ...]] = (
         field="qpfSnow",
         per_daypart=False,
         device_class=SensorDeviceClass.PRECIPITATION,
-        units=RAIN,
+        units=SNOW,
     ),
     ForecastSensorDescription(
         key="forecast_temperature",
@@ -576,12 +587,21 @@ class PwsSensor(PwsEntity[PwsCoordinator[Any]], SensorEntity):
     ) -> None:
         """Set up the sensor."""
         super().__init__(
-            coordinator, SENSOR_DOMAIN, description.key, description.object_id
+            coordinator, Platform.SENSOR, description.key, description.object_id
         )
         self.entity_description = description
         self._attr_native_unit_of_measurement = _native_unit(
             description, coordinator.metric
         )
+
+    @property
+    def available(self) -> bool:
+        """Follow the coordinator, and the own station where it must."""
+        if self.entity_description.own_station_only and not getattr(
+            self.coordinator, "reading_own_station", True
+        ):
+            return False
+        return super().available
 
     @property
     def native_value(self) -> Value:
@@ -624,7 +644,7 @@ class ForecastPeriodSensor(PwsEntity[ForecastCoordinator], SensorEntity):
             tag = str(index)
         super().__init__(
             coordinator,
-            SENSOR_DOMAIN,
+            Platform.SENSOR,
             f"{description.key}_{tag}",
             f"{description.object_id}_{tag}",
         )
