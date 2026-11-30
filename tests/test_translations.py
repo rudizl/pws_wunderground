@@ -120,4 +120,4 @@ def test_period_names_have_the_placeholder() -> None:
 def test_manifest_categories() -> None:
     """The manifest names its category, as HACS and Home Assistant ask."""
     manifest = _load("manifest.json")
-    assert manifest["categories"][0] == "weather_alerts"
+    assert manifest["categories"] == ["weather_alerts.forecasts"]

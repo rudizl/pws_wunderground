@@ -2,7 +2,6 @@
   "domain": "pws_wunderground",
   "name": "Weather Underground PWS",
   "categories": [
-    "weather_alerts",
     "weather_alerts.forecasts"
   ],
   "codeowners": [
