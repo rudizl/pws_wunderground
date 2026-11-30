@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import aiohttp
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
@@ -91,5 +96,31 @@ async def test_removing_the_entry_deletes_the_calibration(
     await setup_entry(hass, config_entry)
 
     assert await hass.config_entries.async_remove(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert key not in hass_storage
+
+
+async def test_pending_calibration_is_saved_on_unload_and_gone_after_removal(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+    hass_storage: dict,
+    freezer,
+) -> None:
+    """The delayed save does not bring the file back after removal."""
+    mock_api(aioclient_mock)
+    await setup_entry(hass, config_entry)
+    observations = config_entry.runtime_data.observations
+    observations.calibration.add(date(2026, 11, 30), 0.8, 30.0)
+    observations._calibration_dirty = True
+    key = f"{DOMAIN}.{config_entry.entry_id}.solar_calibration"
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass_storage[key]["data"]["daily_max"] == {"2026-11-30": 0.8}
+
+    assert await hass.config_entries.async_remove(config_entry.entry_id)
+    freezer.tick(3600)
+    async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert key not in hass_storage

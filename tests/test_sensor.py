@@ -7,6 +7,7 @@ import logging
 from homeassistant.const import CONF_LANGUAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
@@ -21,8 +22,11 @@ from custom_components.pws_wunderground.sensor import (
 )
 from tests.conftest import enable_all_entities, load_fixture, mock_api, setup_entry
 
-# The entity IDs the integration this one replaces created for the same
-# station. Dashboards, automations and long-term statistics hang on them.
+# The entity IDs Къщичка had from the integration this one replaces, read
+# from its entity registry. Dashboards, automations and long-term statistics
+# hang on them. Its newer releases numbered the 12-hour sensors by period
+# (_0d, _1n, _2d ...), installs as old as this one by day (_0d, _0n, _1d ...);
+# this integration does the latter, and the README says so.
 LEGACY_SENSORS = [
     "neighborhood",
     "local_observation_time",
@@ -336,3 +340,39 @@ async def test_forecast_for_a_silent_station(
     assert hass.states.get("sensor.ivarna103_sunrise").state != "unavailable"
     assert hass.states.get("binary_sensor.ivarna103_station_offline").state == "on"
     assert hass.states.get("weather.ivarna103").state == "unavailable"
+
+
+async def test_snow_is_in_centimetres(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """The forecast's qpfSnow is centimetres in metric units."""
+    forecast = load_fixture("forecast.json")
+    forecast["qpfSnow"][1] = 5.0
+    mock_api(aioclient_mock, forecast=forecast)
+    await setup_entry(hass, config_entry)
+    await enable_all_entities(hass, config_entry)
+
+    state = hass.states.get("sensor.ivarna103_snow_amount_1")
+    assert state.attributes["unit_of_measurement"] == "cm"
+    assert float(state.state) == 5.0
+
+
+async def test_sun_and_moon_follow_the_local_day(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+    freezer,
+) -> None:
+    """Just after midnight a forecast still starting yesterday is read from day 1."""
+    freezer.move_to("2026-11-30 23:30:00+00:00")  # 01:30 on 1 December in Varna
+    forecast = load_fixture("forecast.json")
+    mock_api(aioclient_mock, forecast=forecast)
+    await setup_entry(hass, config_entry)
+
+    sunrise = dt_util.parse_datetime(hass.states.get("sensor.ivarna103_sunrise").state)
+    assert sunrise.timestamp() == forecast["sunriseTimeUtc"][1]
+    assert (
+        hass.states.get("sensor.ivarna103_moon_phase").state == forecast["moonPhase"][1]
+    )

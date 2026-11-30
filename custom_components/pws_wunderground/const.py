@@ -23,12 +23,14 @@ FORECAST_INTERVAL: Final = timedelta(minutes=30)
 FORECAST_RETRY_INTERVAL: Final = timedelta(minutes=5)
 FORECAST_GRACE: Final = timedelta(minutes=60)
 
-# Fallback station: the list of nearby stations is read once a day; a station
-# counts if it passed quality control and reported in the last hour; at most
-# this many are tried per refresh
+# Fallback station: the list of nearby stations is read once a day, and at
+# most this many of those that passed quality control are tried per refresh.
+# (Its updateTimeUtc is not the time of a station's last report, so it says
+# nothing about who is reporting now; the answer of each station does.)
 NEARBY_MAX_AGE: Final = timedelta(hours=24)
-NEARBY_MAX_SILENCE: Final = timedelta(hours=1)
 NEARBY_TRIES: Final = 3
+# Fog only counts once the air has stayed saturated and calm this long
+FOG_HOLD: Final = timedelta(minutes=15)
 # A repair issue is raised after the own station has been silent this long
 OFFLINE_ISSUE_AFTER: Final = timedelta(hours=1)
 

@@ -7,10 +7,12 @@ import asyncio
 from homeassistant.const import CONF_API_KEY, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util.unit_system import METRIC_SYSTEM
 
 from .api import WundergroundClient, WundergroundNoDataError
+from .const import CONF_STATION_ID, DOMAIN
 from .coordinator import (
     ForecastCoordinator,
     ObservationCoordinator,
@@ -60,5 +62,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: PwsConfigEntry) -> bool
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: PwsConfigEntry) -> None:
-    """Delete what the entry stored."""
+    """Delete what the entry stored and the repair issue it may have raised."""
     await calibration_store(hass, entry.entry_id).async_remove()
+    ir.async_delete_issue(
+        hass, DOMAIN, f"station_offline_{entry.data[CONF_STATION_ID].lower()}"
+    )

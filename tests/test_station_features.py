@@ -228,10 +228,12 @@ def _fallback_entry(config_entry: MockConfigEntry) -> MockConfigEntry:
 
 
 def _near_now() -> dict:
-    near = load_fixture("live/location_near.json")
-    now = int(dt_util.utcnow().timestamp())
-    near["location"]["updateTimeUtc"] = [now] * len(near["location"]["stationId"])
-    return near
+    """The live list of nearby stations, as captured.
+
+    Its updateTimeUtc is hours old even for stations reporting every few
+    minutes, so it must not decide anything.
+    """
+    return load_fixture("live/location_near.json")
 
 
 def _other_station() -> dict:
@@ -486,7 +488,8 @@ async def test_failed_history_is_retried_after_an_hour(
     await setup_entry(hass, config_entry)
     observations = config_entry.runtime_data.observations
     assert _history_calls(aioclient_mock) == ["20261129"]
-    assert _state(hass, "sensor.ivarna103_precipitation_last_24_hours") == "unknown"
+    after_204 = _state(hass, "sensor.ivarna103_precipitation_last_24_hours")
+    assert (after_204 == "unknown") is retried
 
     mock_api(aioclient_mock)
     await observations.async_refresh()
@@ -496,8 +499,10 @@ async def test_failed_history_is_retried_after_an_hour(
     await observations.async_refresh()
     await hass.async_block_till_done()
     assert _history_calls(aioclient_mock) == (["20261129"] if retried else [])
+    # Either way the 24-hour rain is known now: after the retry from the
+    # history, and for a station that did not report yesterday it is today's
     state = _state(hass, "sensor.ivarna103_precipitation_last_24_hours")
-    assert (state != "unknown") is retried
+    assert state != "unknown"
 
 
 async def test_buffers_are_refilled_when_the_own_station_returns(
@@ -533,3 +538,113 @@ async def test_buffers_are_refilled_when_the_own_station_returns(
     await hass.async_block_till_done()
     assert _state(hass, "sensor.ivarna103_active_station") == OWN
     assert float(_state(hass, "sensor.ivarna103_precipitation_last_hour")) == 1.0
+
+
+async def test_fallback_with_live_nearby_list(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """The captured list, stale updateTimeUtc and all, still finds a station."""
+    entry = _fallback_entry(config_entry)
+    mock_api(aioclient_mock, near=_near_now())
+    await setup_entry(hass, entry)
+    observations = entry.runtime_data.observations
+
+    await _silence_own(aioclient_mock)
+    await observations.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, "sensor.ivarna103_active_station") == OTHER
+
+
+async def test_working_fallback_is_asked_first(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Once a neighbour works, the silent ones before it are not asked again."""
+    near = _near_now()
+    second = near["location"]["stationId"][2]
+    entry = _fallback_entry(config_entry)
+    mock_api(aioclient_mock, near=near)
+    await setup_entry(hass, entry)
+    observations = entry.runtime_data.observations
+
+    def silence() -> None:
+        mock_api(aioclient_mock, skip=(CURRENT_URL,), near=near)
+        aioclient_mock.get(f"{CURRENT_URL}?stationId={OWN}", status=204)
+        aioclient_mock.get(f"{CURRENT_URL}?stationId={OTHER}", status=204)
+        other = _other_station()
+        other["observations"][0]["stationID"] = second
+        aioclient_mock.get(f"{CURRENT_URL}?stationId={second}", json=other)
+
+    silence()
+    await observations.async_refresh()
+    assert observations.active_station == second
+
+    silence()
+    await observations.async_refresh()
+    asked = [
+        c[1].query["stationId"]
+        for c in aioclient_mock.mock_calls
+        if "observations/current" in str(c[1])
+    ]
+    assert asked == [OWN, second]
+
+
+async def test_rain_today_is_unavailable_on_a_fallback_station(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Another station's total must not enter this one's rain statistics."""
+    entry = _fallback_entry(config_entry)
+    mock_api(aioclient_mock, near=_near_now())
+    await setup_entry(hass, entry)
+    observations = entry.runtime_data.observations
+
+    await _silence_own(aioclient_mock)
+    await observations.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, "sensor.ivarna103_temperature") == "4.2"
+    assert _state(hass, "sensor.ivarna103_precipitation_today") == "unavailable"
+
+    mock_api(aioclient_mock)
+    await observations.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, "sensor.ivarna103_precipitation_today") != "unavailable"
+
+
+async def test_silent_since_comes_from_the_history(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """A station silent at startup is silent since its last record, not since now."""
+    today = _history("2026-11-30", NOW, [("17:30:00", -5900, {"precipTotal": 0.0})])
+    mock_api(aioclient_mock, skip=(CURRENT_URL,), today=today)
+    aioclient_mock.get(CURRENT_URL, status=204)
+    await setup_entry(hass, config_entry)
+
+    observations = config_entry.runtime_data.observations
+    assert observations.silent_since == dt_util.utc_from_timestamp(NOW - 5900)
+    # Over an hour already: the repair issue is up at once
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"station_offline_{OWN.lower()}")
+
+
+async def test_removing_the_entry_clears_the_repair_issue(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """No notice about a station that is no longer set up."""
+    today = _history("2026-11-30", NOW, [("17:30:00", -5900, {"precipTotal": 0.0})])
+    mock_api(aioclient_mock, skip=(CURRENT_URL,), today=today)
+    aioclient_mock.get(CURRENT_URL, status=204)
+    await setup_entry(hass, config_entry)
+    issue_id = f"station_offline_{OWN.lower()}"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+
+    assert await hass.config_entries.async_remove(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None

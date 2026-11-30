@@ -10,6 +10,7 @@ daypart field is null and the running period is index 1.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Final
 
 from homeassistant.components.weather import (
@@ -76,6 +77,21 @@ class Forecast:
     def daily(self, field: str, day: int = 0) -> Any:
         """Return a per-day (24-hour) field; day 0 is today."""
         return _item(self.raw.get(field), day)
+
+    def today(self, now: datetime) -> int:
+        """Return the index of the day that is today at the forecast's place.
+
+        Shortly after midnight the response can still start with the day
+        that just ended.
+        """
+        for day, stamp in enumerate(self.raw.get("validTimeLocal") or []):
+            try:
+                start = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S%z")
+            except (TypeError, ValueError):
+                continue
+            if start.date() >= now.astimezone(start.tzinfo).date():
+                return day
+        return 0
 
     def daypart(self, field: str, period: int) -> Any:
         """Return a field of one 12-hour period."""

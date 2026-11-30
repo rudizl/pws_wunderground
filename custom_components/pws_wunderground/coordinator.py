@@ -28,17 +28,23 @@ from .api import (
     WundergroundError,
     WundergroundNoDataError,
 )
-from .condition import SkyTracker, SolarCalibration, clear_sky_ratio, sun_elevation
+from .condition import (
+    SkyTracker,
+    SolarCalibration,
+    clear_sky_ratio,
+    foggy,
+    sun_elevation,
+)
 from .const import (
     CONF_FALLBACK_STATION,
     CONF_STATION_ID,
     DEFAULT_LANGUAGE,
     DOMAIN,
+    FOG_HOLD,
     FORECAST_GRACE,
     FORECAST_INTERVAL,
     FORECAST_RETRY_INTERVAL,
     NEARBY_MAX_AGE,
-    NEARBY_MAX_SILENCE,
     NEARBY_TRIES,
     OBSERVATION_INTERVAL,
     OFFLINE_ISSUE_AFTER,
@@ -150,7 +156,11 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
         self.rain = RainSeries()
         self.pressure = PressureSeries()
         self.sky = SkyTracker()
+        # The same median, before calibration: what the calibration learns
+        self._raw_sky = SkyTracker()
         self.calibration = SolarCalibration()
+        self._calibration_dirty = False
+        self._foggy_since: int | None = None
         self.active_station = self.station_id
         self.fallback_distance_km: float | None = None
         self.last_report: datetime | None = None
@@ -162,6 +172,7 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
         self._nearby: list[NearbyStation] = []
         self._nearby_read: datetime | None = None
         self._yesterday: list[dict[str, Any]] = []
+        self._yesterday_known = False
         self._yesterday_for: str | None = None
         self._yesterday_settled = False
         self._yesterday_retry: datetime | None = None
@@ -197,6 +208,9 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
             return
         if today:
             await self._async_load_yesterday(today[-1])
+            if self.last_report is None and (epoch := record_epoch(today[-1])):
+                # The last report before the start, for "silent since"
+                self.last_report = dt_util.utc_from_timestamp(epoch)
         for record in sorted(
             [*self._yesterday, *today], key=lambda r: record_epoch(r) or 0
         ):
@@ -246,6 +260,8 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
             self.rain.clear()
             self.pressure.clear()
             self.sky.reset()
+            self._raw_sky.reset()
+            self._foggy_since = None
         self.active_station = station_id
         self.fallback_distance_km = distance_km
         return changed
@@ -271,14 +287,45 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
         ratio = clear_sky_ratio(record.get("solarRadiation"), elevation)
         if self.reading_own_station:
             # Only the own sensor is calibrated; another station's is not
-            if ratio is not None and self.calibration.add(
-                dt_util.as_local(when).date(), ratio, elevation
+            self._raw_sky.add(epoch, ratio)
+            smoothed = self._raw_sky.ratio
+            if smoothed is not None and self.calibration.add(
+                dt_util.as_local(when).date(), smoothed, elevation
             ):
+                self._calibration_dirty = True
                 self._store.async_delay_save(
-                    self.calibration.as_dict, CALIBRATION_SAVE_DELAY
+                    self._calibration_data, CALIBRATION_SAVE_DELAY
                 )
             ratio = self.calibration.apply(ratio)
         self.sky.add(epoch, ratio)
+        self._track_fog(record, epoch)
+
+    def _track_fog(self, record: dict[str, Any], epoch: int) -> None:
+        """Note since when the air has been saturated and calm."""
+        temp, dew, wind = (
+            record.get("temp"),
+            record.get("dewpt"),
+            record.get("windSpeed"),
+        )
+        if not self.metric:
+            temp = None if temp is None else (temp - 32) * 5 / 9
+            dew = None if dew is None else (dew - 32) * 5 / 9
+            wind = None if wind is None else wind * 1.609344
+        if foggy(temp, dew, wind, self.sky.ratio):
+            if self._foggy_since is None:
+                self._foggy_since = epoch
+        else:
+            self._foggy_since = None
+
+    def _calibration_data(self) -> dict[str, Any]:
+        self._calibration_dirty = False
+        return self.calibration.as_dict()
+
+    async def async_shutdown(self) -> None:
+        """Save a pending calibration now, before the entry goes away."""
+        if self._calibration_dirty:
+            await self._store.async_save(self._calibration_data())
+        await super().async_shutdown()
 
     # Fallback station --------------------------------------------------------
 
@@ -287,7 +334,11 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
     ) -> dict[str, Any]:
         """Read the nearest working station instead of the silent own one."""
         await self._async_load_nearby()
-        for station in self._nearby_candidates():
+        candidates = self._nearby_candidates()
+        # The station read last time first: it is most likely still there,
+        # and the silent ones before it need not be asked again every time
+        candidates.sort(key=lambda station: station.station_id != self.active_station)
+        for station in candidates:
             try:
                 record = await self.client.async_current(station.station_id)
             except WundergroundAuthError:
@@ -315,14 +366,15 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
         self._nearby_read = now
 
     def _nearby_candidates(self) -> list[NearbyStation]:
-        """Other stations, nearest first, that passed QC and reported lately."""
-        oldest = dt_util.utcnow().timestamp() - NEARBY_MAX_SILENCE.total_seconds()
+        """Other stations that passed quality control, nearest first.
+
+        Whether one is reporting shows in its answer: a station silent for
+        an hour answers "no data" and the next one is tried.
+        """
         return [
             station
             for station in self._nearby
-            if station.station_id != self.station_id
-            and station.qc_passed
-            and (station.updated is None or station.updated >= oldest)
+            if station.station_id != self.station_id and station.qc_passed
         ][:NEARBY_TRIES]
 
     # Offline repair ----------------------------------------------------------
@@ -376,8 +428,10 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
         except (WundergroundError, ValueError) as err:
             _LOGGER.debug("Yesterday's history not available: %s", err)
             self._yesterday_retry = now + YESTERDAY_RETRY
+            self._yesterday_known = False
             return
         self._yesterday = records
+        self._yesterday_known = True
         self._yesterday_for, self._yesterday_settled = today, settled
         self._yesterday_retry = None
 
@@ -387,6 +441,15 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
     def reading_own_station(self) -> bool:
         """Whether the data comes from the configured station."""
         return self.active_station == self.station_id
+
+    @property
+    def fog_held(self) -> bool:
+        """Whether the air has been saturated and calm long enough for fog."""
+        record = self.data or {}
+        epoch = record_epoch(record)
+        if self._foggy_since is None or epoch is None:
+            return False
+        return epoch - self._foggy_since >= FOG_HOLD.total_seconds()
 
     @property
     def station_offline(self) -> bool:
@@ -413,7 +476,10 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
             now_local = datetime.fromisoformat(record["obsTimeLocal"])
         except (KeyError, TypeError, ValueError):
             return None
-        return rain_last_24h(record_rain_total(record), self._yesterday, now_local)
+        today = record_rain_total(record)
+        if self._yesterday_known and not self._yesterday:
+            return today  # the station did not report yesterday
+        return rain_last_24h(today, self._yesterday, now_local)
 
     @property
     def pressure_change(self) -> float | None:

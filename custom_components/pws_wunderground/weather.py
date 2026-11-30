@@ -8,11 +8,9 @@ from homeassistant.components.weather import (
     Forecast as WeatherForecast,
     WeatherEntity,
 )
-from homeassistant.components.weather.const import (
-    DOMAIN as WEATHER_DOMAIN,
-    WeatherEntityFeature,
-)
+from homeassistant.components.weather.const import WeatherEntityFeature
 from homeassistant.const import (
+    Platform,
     UnitOfPrecipitationDepth,
     UnitOfPressure,
     UnitOfSpeed,
@@ -79,7 +77,7 @@ class PwsWeather(PwsEntity[ObservationCoordinator], WeatherEntity):
         calendar_day: bool,
     ) -> None:
         """Set up the entity."""
-        super().__init__(coordinator, WEATHER_DOMAIN, WEATHER_DOMAIN, None)
+        super().__init__(coordinator, Platform.WEATHER, Platform.WEATHER, None)
         self._forecast_coordinator = forecast
         self._calendar_day = calendar_day
         metric = coordinator.metric
@@ -209,7 +207,8 @@ class PwsWeather(PwsEntity[ObservationCoordinator], WeatherEntity):
             precip_rate_mm_h=rate,
             temp_c=temperature,
             humidity=number("humidity"),
-            dewpoint_c=dew_point,
+            # Fog only once the air has stayed saturated a while
+            dewpoint_c=dew_point if observations.fog_held else None,
             wind_kmh=wind,
             # The sun where and when the station observed, not "now"
             elevation_deg=observations.sun_elevation,

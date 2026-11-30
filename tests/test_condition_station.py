@@ -174,9 +174,32 @@ def test_calibration_ignores_low_sun_and_keeps_30_days() -> None:
 
 
 def test_calibration_limits() -> None:
-    """A broken or shaded sensor does not scale the ratio beyond 0.5 to 1.5."""
+    """A broken or shaded sensor does not scale the ratio beyond 0.7 to 1.5.
+
+    0.7 also keeps a week of clouds from turning a dull sky into a sunny one.
+    """
     calibration = SolarCalibration({f"2026-06-{day:02d}": 0.1 for day in range(1, 11)})
-    assert calibration.factor == 0.5
+    assert calibration.factor == 0.7
+    cloudy_week = SolarCalibration(
+        {
+            f"2026-06-{day:02d}": value
+            for day, value in enumerate(
+                [0.33, 0.4, 0.68, 0.5, 0.45, 0.6, 0.38], start=1
+            )
+        }
+    )
+    assert cloudy_week.factor == 0.7
+    # The audit's case: 0.52 under that sky is not sunny (0.75 and up)
+    assert cloudy_week.apply(0.52) < 0.75
+
+
+def test_calibration_ignores_a_single_peak() -> None:
+    """Of ten days, one bright outlier is not the clear-sky reading."""
+    values = [0.85] * 9 + [1.2]
+    calibration = SolarCalibration(
+        {f"2026-06-{day:02d}": value for day, value in enumerate(values, start=1)}
+    )
+    assert calibration.factor == pytest.approx(0.85)
 
 
 async def test_calibration_is_stored(
@@ -255,3 +278,66 @@ async def test_sun_taken_at_observation_time(
     await setup_entry(hass, config_entry)
 
     assert hass.states.get("weather.ivarna103").state == "sunny"
+
+
+async def test_fog_needs_to_hold(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Saturated calm air is fog after 15 minutes, not at the first reading."""
+    observations_fixture = load_fixture("current.json")
+    record = observations_fixture["observations"][0]
+    epoch = record["epoch"]
+
+    def foggy_at(offset: int) -> dict:
+        current = load_fixture("current.json")
+        obs = current["observations"][0]
+        obs["epoch"] = epoch + offset
+        obs["metric"].update(temp=2.0, dewpt=1.5, windSpeed=2.0, precipRate=0.0)
+        return current
+
+    mock_api(aioclient_mock, current=foggy_at(0))
+    await setup_entry(hass, config_entry)
+    observations = config_entry.runtime_data.observations
+    assert hass.states.get("weather.ivarna103").state != "fog"
+
+    for offset in (300, 600, 900):
+        mock_api(aioclient_mock, current=foggy_at(offset))
+        await observations.async_refresh()
+        await hass.async_block_till_done()
+    assert hass.states.get("weather.ivarna103").state == "fog"
+
+
+async def test_calibration_learns_the_smoothed_ratio(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """One bright reading at the edge of a cloud is not the day's value."""
+    from datetime import UTC, datetime
+
+    from custom_components.pws_wunderground.condition import (
+        clear_sky_radiation,
+        sun_elevation,
+    )
+
+    mock_api(aioclient_mock)
+    await setup_entry(hass, config_entry)
+    observations = config_entry.runtime_data.observations
+    base = load_fixture("current.json")["observations"][0]
+    lat, lon = base["lat"], base["lon"]
+    noon = int(datetime(2026, 6, 20, 10, 0, tzinfo=UTC).timestamp())
+
+    for step, ratio in enumerate([0.6, 0.6, 1.3, 0.6, 0.6]):
+        epoch = noon + step * 300
+        elevation = sun_elevation(lat, lon, datetime.fromtimestamp(epoch, UTC))
+        observations._remember(
+            {
+                "epoch": epoch,
+                "lat": lat,
+                "lon": lon,
+                "solarRadiation": ratio * clear_sky_radiation(elevation),
+            }
+        )
+    assert observations.calibration.daily_max == {"2026-06-20": pytest.approx(0.6)}

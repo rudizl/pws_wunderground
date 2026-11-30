@@ -106,7 +106,7 @@ CALIBRATION_MIN_ELEVATION = 20.0
 CALIBRATION_DAYS = 30
 CALIBRATION_MIN_DAYS = 7
 CALIBRATION_PERCENTILE = 0.9
-CALIBRATION_LIMITS = (0.5, 1.5)
+CALIBRATION_LIMITS = (0.7, 1.5)
 
 
 def sun_elevation(latitude: float, longitude: float, when: datetime) -> float:
@@ -207,11 +207,13 @@ class SkyTracker:
 class SolarCalibration:
     """What the radiation sensor reads on clear days, relative to Haurwitz.
 
-    Every day the highest ratio seen with the sun at 20° or more is kept. On
-    a clear day that is the sensor's clear-sky reading; on a cloudy day it is
-    lower. The 90th percentile of the last 30 daily maxima picks the clear
-    days, and the ratio is divided by it. Until 7 days are known, nothing is
-    scaled.
+    Every day the highest 20-minute median ratio seen with the sun at 20° or
+    more is kept; a median, so one bright reading at the edge of a cloud
+    does not count. On a clear day that is the sensor's clear-sky reading;
+    on a cloudy day it is lower. The 90th percentile of the last 30 daily
+    values picks the clear days, and the ratio is divided by it. Until 7
+    days are known, nothing is scaled, and the factor stays between 0.7 and
+    1.5, so a week of clouds cannot make a dull sky look sunny.
     """
 
     def __init__(self, daily_max: dict[str, float] | None = None) -> None:
@@ -236,7 +238,9 @@ class SolarCalibration:
         values = sorted(self.daily_max.values())
         if len(values) < CALIBRATION_MIN_DAYS:
             return None
-        index = min(len(values) - 1, int(CALIBRATION_PERCENTILE * len(values)))
+        # Nearest rank: of 10 values the 9th, not the highest
+        rank = math.ceil(CALIBRATION_PERCENTILE * len(values))
+        index = min(len(values) - 1, max(rank - 1, 0))
         low, high = CALIBRATION_LIMITS
         return min(max(values[index], low), high)
 
@@ -269,7 +273,7 @@ def _precipitation(
     return ATTR_CONDITION_SNOWY_RAINY if cold else ATTR_CONDITION_RAINY
 
 
-def _foggy(
+def foggy(
     temp_c: float | None,
     dewpoint_c: float | None,
     wind_kmh: float | None,
@@ -363,7 +367,7 @@ def station_condition(
             thunder_index is not None and thunder_index >= THUNDER_INDEX_MIN
         )
         return _precipitation(precip_rate_mm_h, frost_check, snow_line, cold, thunder)
-    if _foggy(temp_c, dewpoint_c, wind_kmh, ratio):
+    if foggy(temp_c, dewpoint_c, wind_kmh, ratio):
         return ATTR_CONDITION_FOG
     if sky is not None:
         return _under_sky(sky, cold, forecast_condition)
