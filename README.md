@@ -1,5 +1,7 @@
 # Weather Underground PWS for Home Assistant
 
+<img src="custom_components/pws_wunderground/brand/icon.png" alt="" width="96" align="right">
+
 A Home Assistant integration for personal weather stations that upload to
 [Weather Underground](https://www.wunderground.com/). It reads your station's
 observations, its daily summaries and the 5-day forecast for its location,
@@ -92,7 +94,7 @@ Underground rejects the key, Home Assistant asks for a new one.
 
 A PWS key allows about 1500 calls a day and 30 a minute. One station uses
 about 435 a day: the observation every 5 minutes, the daily summary every 15,
-the forecast every 30, and yesterday's history once a day. With the fallback
+the forecast every 30, and yesterday's history twice a day. With the fallback
 option on, a silent station costs up to 288 more a day while it lasts.
 
 ## Coming from wundergroundpws

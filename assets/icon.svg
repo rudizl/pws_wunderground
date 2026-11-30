@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A cup anemometer seen from above, with the sun for a hub -->
+  <g transform="translate(256 268)" fill="#1976D2" stroke="#1976D2">
+    <g transform="rotate(0)">
+      <line x1="0" y1="-40" x2="0" y2="-150" stroke-width="30" stroke-linecap="round"/>
+      <path d="M0 -92 A70 70 0 0 1 0 -232 Z" stroke-width="16" stroke-linejoin="round"/>
+    </g>
+    <g transform="rotate(120)">
+      <line x1="0" y1="-40" x2="0" y2="-150" stroke-width="30" stroke-linecap="round"/>
+      <path d="M0 -92 A70 70 0 0 1 0 -232 Z" stroke-width="16" stroke-linejoin="round"/>
+    </g>
+    <g transform="rotate(240)">
+      <line x1="0" y1="-40" x2="0" y2="-150" stroke-width="30" stroke-linecap="round"/>
+      <path d="M0 -92 A70 70 0 0 1 0 -232 Z" stroke-width="16" stroke-linejoin="round"/>
+    </g>
+  </g>
+  <circle cx="256" cy="268" r="66" fill="#FFB300"/>
+</svg>

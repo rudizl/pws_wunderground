@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from homeassistant.const import CONF_API_KEY, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
@@ -45,8 +47,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PwsConfigEntry) -> bool:
             raise ConfigEntryNotReady(str(error)) from error
 
     # These two have their own entities to mark unavailable when they fail
-    await summaries.async_refresh()
-    await forecast.async_refresh()
+    await asyncio.gather(summaries.async_refresh(), forecast.async_refresh())
 
     entry.runtime_data = PwsData(observations, summaries, forecast)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

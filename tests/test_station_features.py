@@ -406,3 +406,130 @@ async def test_fallback_skips_unfit_stations(
         if "observations/current" in str(c[1])
     ]
     assert asked == [OWN, fit]
+
+
+def _current_at(local: str, epoch: int, **metric) -> dict:
+    current = load_fixture("current.json")
+    current["observations"][0] = _record(
+        current["observations"][0], local, epoch, **metric
+    )
+    return current
+
+
+def _history_calls(aioclient_mock: AiohttpClientMocker) -> list[str]:
+    return [
+        call[1].query["date"]
+        for call in aioclient_mock.mock_calls
+        if "history/all" in str(call[1])
+    ]
+
+
+async def test_yesterday_is_read_again_half_an_hour_into_the_day(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Right after midnight the history can lack the day's last minutes.
+
+    It is read at the first observation of the new day and once more after
+    00:30, and not again after that.
+    """
+    mock_api(aioclient_mock)
+    await setup_entry(hass, config_entry)
+    observations = config_entry.runtime_data.observations
+    midnight = NOW + 4 * 3600 + 51 * 60 + 45  # 2026-12-01 00:00:00 local
+    early = _history("2026-11-30", midnight, [("23:50:00", -600, {"precipTotal": 1.0})])
+    whole = _history(
+        "2026-11-30",
+        midnight,
+        [
+            ("23:50:00", -600, {"precipTotal": 1.0}),
+            ("23:59:00", -60, {"precipTotal": 1.6}),
+        ],
+    )
+
+    async def refresh(clock: str, offset: int, history: dict) -> list[str]:
+        mock_api(
+            aioclient_mock,
+            current=_current_at(
+                f"2026-12-01 {clock}", midnight + offset, precipTotal=0.0
+            ),
+            history=history,
+        )
+        await observations.async_refresh()
+        await hass.async_block_till_done()
+        return _history_calls(aioclient_mock)
+
+    assert await refresh("00:03:00", 180, early) == ["20261130"]
+    assert float(_state(hass, "sensor.ivarna103_precipitation_last_24_hours")) == 1.0
+    assert await refresh("00:08:00", 480, early) == []
+    assert await refresh("00:33:00", 1980, whole) == ["20261130"]
+    assert float(_state(hass, "sensor.ivarna103_precipitation_last_24_hours")) == 1.6
+    assert await refresh("00:38:00", 2280, whole) == []
+
+
+@pytest.mark.parametrize(
+    ("status", "retried"),
+    [(500, True), (204, False)],
+)
+async def test_failed_history_is_retried_after_an_hour(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+    freezer,
+    status: int,
+    retried: bool,
+) -> None:
+    """An outage is tried again in an hour; "no data" is an answer."""
+    mock_api(aioclient_mock, skip=(HISTORY_URL,))
+    aioclient_mock.get(HISTORY_URL, status=status)
+    await setup_entry(hass, config_entry)
+    observations = config_entry.runtime_data.observations
+    assert _history_calls(aioclient_mock) == ["20261129"]
+    assert _state(hass, "sensor.ivarna103_precipitation_last_24_hours") == "unknown"
+
+    mock_api(aioclient_mock)
+    await observations.async_refresh()
+    assert _history_calls(aioclient_mock) == []
+
+    freezer.tick(3601)
+    await observations.async_refresh()
+    await hass.async_block_till_done()
+    assert _history_calls(aioclient_mock) == (["20261129"] if retried else [])
+    state = _state(hass, "sensor.ivarna103_precipitation_last_24_hours")
+    assert (state != "unknown") is retried
+
+
+async def test_buffers_are_refilled_when_the_own_station_returns(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Back from a fallback station, rain in the last hour is there at once."""
+    today = _history(
+        "2026-11-30",
+        NOW,
+        [
+            ("18:08:31", -3600, {"precipTotal": 0.4}),
+            ("18:38:31", -1800, {"precipTotal": 1.0}),
+        ],
+    )
+    current = load_fixture("current.json")
+    current["observations"][0]["metric"]["precipTotal"] = 1.4
+    entry = _fallback_entry(config_entry)
+    mock_api(aioclient_mock, current=current, today=today, near=_near_now())
+    await setup_entry(hass, entry)
+    observations = entry.runtime_data.observations
+    assert float(_state(hass, "sensor.ivarna103_precipitation_last_hour")) == 1.0
+
+    await _silence_own(aioclient_mock)
+    await observations.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, "sensor.ivarna103_active_station") == OTHER
+    assert _state(hass, "sensor.ivarna103_precipitation_last_hour") == "unknown"
+
+    mock_api(aioclient_mock, current=current, today=today)
+    await observations.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, "sensor.ivarna103_active_station") == OWN
+    assert float(_state(hass, "sensor.ivarna103_precipitation_last_hour")) == 1.0

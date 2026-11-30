@@ -43,6 +43,8 @@ from .const import (
     OBSERVATION_INTERVAL,
     OFFLINE_ISSUE_AFTER,
     SUMMARY_INTERVAL,
+    YESTERDAY_RETRY,
+    YESTERDAY_SETTLED_AT,
 )
 from .forecast import Forecast
 from .station import (
@@ -161,6 +163,8 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
         self._nearby_read: datetime | None = None
         self._yesterday: list[dict[str, Any]] = []
         self._yesterday_for: str | None = None
+        self._yesterday_settled = False
+        self._yesterday_retry: datetime | None = None
         self._store = calibration_store(hass, entry.entry_id)
 
     # Startup -----------------------------------------------------------------
@@ -169,21 +173,30 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
         """Load the calibration and fill the buffers from today's history.
 
         Call once, before the first refresh.
-        Without the history the derived values would start empty and take an
-        hour (rain) or three (pressure) to appear. A failure here only means
-        they do start that way.
         """
         if stored := await self._store.async_load():
             self.calibration = SolarCalibration(stored.get("daily_max"))
         try:
-            today = await self.client.async_today(self.station_id)
+            await self._async_seed()
         except WundergroundAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
+
+    async def _async_seed(self) -> None:
+        """Fill the rain and pressure buffers from the own station's history.
+
+        Without it the derived values start empty and take an hour (rain) or
+        three (pressure) to appear. A failure only means they do start that
+        way.
+        """
+        try:
+            today = await self.client.async_today(self.station_id)
+        except WundergroundAuthError:
+            raise
         except WundergroundError as err:
             _LOGGER.debug("No history to start from: %s", err)
             return
         if today:
-            await self._async_load_yesterday(record_day(today[-1]))
+            await self._async_load_yesterday(today[-1])
         for record in sorted(
             [*self._yesterday, *today], key=lambda r: record_epoch(r) or 0
         ):
@@ -212,23 +225,30 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
             )
             self.silent_since = None
             self._update_offline_issue(now)
-            self._use_station(self.station_id, None)
+            if self._use_station(self.station_id, None):
+                # Back from a fallback station: the own history is there again
+                await self._async_seed()
             if record.get("lat") is not None and record.get("lon") is not None:
                 self._location = (record["lat"], record["lon"])
 
         self._remember(record)
-        await self._async_load_yesterday(record_day(record))
+        await self._async_load_yesterday(record)
         return record
 
-    def _use_station(self, station_id: str, distance_km: float | None) -> None:
-        """Switch the source; one station's buffers say nothing about another."""
-        if station_id != self.active_station:
+    def _use_station(self, station_id: str, distance_km: float | None) -> bool:
+        """Switch the source; return whether it changed.
+
+        One station's buffers say nothing about another's, so they start over.
+        """
+        changed = station_id != self.active_station
+        if changed:
             _LOGGER.info("Reading weather station %s", station_id)
             self.rain.clear()
             self.pressure.clear()
             self.sky.reset()
         self.active_station = station_id
         self.fallback_distance_km = distance_km
+        return changed
 
     def _remember_totals(self, record: dict[str, Any]) -> int | None:
         """Add a record to the rain and pressure buffers; return its epoch."""
@@ -329,23 +349,37 @@ class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
 
     # Yesterday's history -----------------------------------------------------
 
-    async def _async_load_yesterday(self, today: str | None) -> None:
-        """Read the own station's records of the previous local day, once a day."""
-        if today is None:
-            today = dt_util.now().date().isoformat()
-        if self._yesterday_for == today:
+    async def _async_load_yesterday(self, record: dict[str, Any]) -> None:
+        """Read the own station's records of the previous local day.
+
+        Once a day, and once more half an hour into the day: read right after
+        midnight, the history can lack the last minutes of the day before. A
+        failed read is tried again an hour later. `record` is the latest
+        observation; it tells the station's local date and time.
+        """
+        stamp = record.get("obsTimeLocal")
+        if not isinstance(stamp, str) or len(stamp) < 16:
             return
-        self._yesterday_for = today  # one try a day, whatever comes of it
-        yesterday = date.fromisoformat(today) - timedelta(days=1)
+        today, settled = stamp[:10], stamp[11:16] >= YESTERDAY_SETTLED_AT
+        if self._yesterday_for == today and (self._yesterday_settled or not settled):
+            return
+        now = dt_util.utcnow()
+        if self._yesterday_retry is not None and now < self._yesterday_retry:
+            return
         try:
-            self._yesterday = await self.client.async_history(
-                self.station_id, yesterday
-            )
+            day = date.fromisoformat(today) - timedelta(days=1)
+            records = await self.client.async_history(self.station_id, day)
         except WundergroundAuthError:
             raise
-        except WundergroundError as err:
+        except WundergroundNoDataError:
+            records = []  # the station did not report that day
+        except (WundergroundError, ValueError) as err:
             _LOGGER.debug("Yesterday's history not available: %s", err)
-            self._yesterday = []
+            self._yesterday_retry = now + YESTERDAY_RETRY
+            return
+        self._yesterday = records
+        self._yesterday_for, self._yesterday_settled = today, settled
+        self._yesterday_retry = None
 
     # What the entities read --------------------------------------------------
 

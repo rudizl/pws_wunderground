@@ -32,6 +32,11 @@ NEARBY_TRIES: Final = 3
 # A repair issue is raised after the own station has been silent this long
 OFFLINE_ISSUE_AFTER: Final = timedelta(hours=1)
 
+# Yesterday's history is read again once the station's clock passes this
+# time, and a failed read is retried after this long
+YESTERDAY_SETTLED_AT: Final = "00:30"
+YESTERDAY_RETRY: Final = timedelta(hours=1)
+
 # Days the forecast sensors cover (the API returns today and five more)
 FORECAST_SENSOR_DAYS: Final = 5
 

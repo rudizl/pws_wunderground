@@ -266,3 +266,12 @@ def test_icon_codes_for_blizzard_and_hot(icon_code: int, expected: str | None) -
     from custom_components.pws_wunderground.forecast import condition_from_icon
 
     assert condition_from_icon(icon_code) == expected
+
+
+def test_every_icon_code_has_a_condition() -> None:
+    """Of the codes 0 to 47 only 44 ("not available") maps to nothing."""
+    from custom_components.pws_wunderground.forecast import condition_from_icon
+
+    assert {code for code in range(48) if condition_from_icon(code) is None} == {44}
+    assert condition_from_icon(None) is None
+    assert condition_from_icon(99) is None
