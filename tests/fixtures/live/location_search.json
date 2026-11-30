@@ -1,0 +1,422 @@
+{
+ "location": {
+  "address": [
+   "Варна, Варна, България",
+   "Вернаму, Йоншьопинг, Швеция",
+   "Ворнамбул, Виктория, Австралия",
+   "Варнаки, Нолинский район, Кировска област, Русия",
+   "Варна, Южен Тирол, Италия",
+   "Варнавас, Периферија Атика, Гърция",
+   "Варин, Жилински край, Словакия",
+   "Варна, Илинойс, САЩ",
+   "Варна, Мачвански окръг, Сърбия",
+   "Варна, Варненский район, Челябинска област, Русия"
+  ],
+  "adminDistrict": [
+   "Варна",
+   "Йоншьопинг",
+   "Виктория",
+   "Кировска област",
+   "Южен Тирол",
+   "Периферија Атика",
+   "Жилински край",
+   "Илинойс",
+   "Мачвански окръг",
+   "Челябинска област"
+  ],
+  "adminDistrictCode": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "IL",
+   null,
+   null
+  ],
+  "city": [
+   "Варна",
+   "Вернаму",
+   "Ворнамбул",
+   "Варнаки",
+   "Варна",
+   "Варнавас",
+   "Варин",
+   "Варна",
+   "Варна",
+   "Варна"
+  ],
+  "country": [
+   "България",
+   "Швеция",
+   "Австралия",
+   "Русия",
+   "Италия",
+   "Гърция",
+   "Словакия",
+   "САЩ",
+   "Сърбия",
+   "Русия"
+  ],
+  "countryCode": [
+   "BG",
+   "SE",
+   "AU",
+   "RU",
+   "IT",
+   "GR",
+   "SK",
+   "US",
+   "RS",
+   "RU"
+  ],
+  "dmaCd": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "675",
+   null,
+   null
+  ],
+  "displayName": [
+   "Варна",
+   "Вернаму",
+   "Ворнамбул",
+   "Варнаки",
+   "Варна",
+   "Варнавас",
+   "Варин",
+   "Варна",
+   "Варна",
+   "Варна"
+  ],
+  "displayContext": [
+   "Варна, България",
+   "Йоншьопинг, Швеция",
+   "Виктория, Австралия",
+   "Нолинский район, Кировска област, Русия",
+   "Южен Тирол, Италия",
+   "Периферија Атика, Гърция",
+   "Жилински край, Словакия",
+   "Илинойс, САЩ",
+   "Мачвански окръг, Сърбия",
+   "Варненский район, Челябинска област, Русия"
+  ],
+  "ianaTimeZone": [
+   "Europe/Sofia",
+   "Europe/Stockholm",
+   "Australia/Melbourne",
+   "Europe/Kirov",
+   "Europe/Rome",
+   "Europe/Athens",
+   "Europe/Bratislava",
+   "America/Chicago",
+   "Europe/Belgrade",
+   "Asia/Yekaterinburg"
+  ],
+  "latitude": [
+   43.21,
+   57.19,
+   -38.38,
+   57.49,
+   46.74,
+   38.22,
+   49.2,
+   41.04,
+   44.68,
+   53.38
+  ],
+  "locale": [
+   {
+    "locale1": null,
+    "locale2": "Варна",
+    "locale3": null,
+    "locale4": null
+   },
+   {
+    "locale1": null,
+    "locale2": "Вернаму",
+    "locale3": null,
+    "locale4": null
+   },
+   {
+    "locale1": null,
+    "locale2": "Ворнамбул",
+    "locale3": null,
+    "locale4": null
+   },
+   {
+    "locale1": "Нолинский район",
+    "locale2": "Варнаки",
+    "locale3": null,
+    "locale4": null
+   },
+   {
+    "locale1": null,
+    "locale2": "Варна",
+    "locale3": null,
+    "locale4": null
+   },
+   {
+    "locale1": null,
+    "locale2": "Варнавас",
+    "locale3": null,
+    "locale4": null
+   },
+   {
+    "locale1": null,
+    "locale2": "Варин",
+    "locale3": null,
+    "locale4": null
+   },
+   {
+    "locale1": "Маршал",
+    "locale2": "Варна",
+    "locale3": null,
+    "locale4": null
+   },
+   {
+    "locale1": null,
+    "locale2": "Варна",
+    "locale3": null,
+    "locale4": null
+   },
+   {
+    "locale1": "Варненский район",
+    "locale2": "Варна",
+    "locale3": null,
+    "locale4": null
+   }
+  ],
+  "longitude": [
+   27.91,
+   14.04,
+   142.48,
+   49.78,
+   11.64,
+   23.92,
+   18.87,
+   -89.23,
+   19.65,
+   60.98
+  ],
+  "neighborhood": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "placeId": [
+   "5c8145c6b70c81463f6e040fb1f6a08d50b680b38468ceaeecf535566753d656",
+   "19e57ba918e3f189f1c7f4c5385ef7753532c2986dea2ad5d4965d7ec916d36f",
+   "7844291e3c57aea89d4a029f0c440099cb030648fabde7cb8204a4ef2f85c475",
+   "38fc153003e816012cbdb73147a65ba9c5811680e45fa58fefbe45e1e3129af0",
+   "febb9cbca56b9a59040e9f5281b53c83db18fde8806df7efcd27089d5ee07f5a",
+   "70ad4b5779405622984c277d594cf0c3bbeeab1dcb32fcd616eb7436b7163a6d",
+   "03ced862d1b271d7bb2e2dd4cc9732e271c44fdf80913decfeba2a169ff5b421",
+   "610e3660ad726776438587f71c2b89e3b7d2ecf2289b4b6ae9020c2ca7b6f3d7",
+   "c6103c2e76e9071f53a96032ee4ff3056b67043a15f22d11dc53271dcb58f727",
+   "947b9d83801ca4989ccc85f79cbbbdd71f9200b4cab5895c6aa114e2a86f4821"
+  ],
+  "featureId": [
+   "place.4524055",
+   "place.13764808",
+   "place.27420686",
+   "place.197880002",
+   "place.61548656",
+   "place.47229019",
+   "place.20990157",
+   "place.337701100",
+   "place.8382657",
+   "place.197871810"
+  ],
+  "postalCode": [
+   "9000",
+   "331 37",
+   "3280",
+   "6134",
+   "39040",
+   "190 14",
+   "013 03",
+   "61375",
+   "15232",
+   "4572"
+  ],
+  "postalKey": [
+   "9000:BG",
+   "331 37:SE",
+   "3280:AU",
+   "6134:RU",
+   "39040:IT",
+   "190 14:GR",
+   "013 03:SK",
+   "61375:US",
+   "15232:RS",
+   "4572:RU"
+  ],
+  "disputedArea": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "disputedCountries": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "disputedCountryCodes": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "disputedCustomers": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "disputedShowCountry": [
+   [
+    false
+   ],
+   [
+    false
+   ],
+   [
+    false
+   ],
+   [
+    false
+   ],
+   [
+    false
+   ],
+   [
+    false
+   ],
+   [
+    false
+   ],
+   [
+    false
+   ],
+   [
+    false
+   ],
+   [
+    false
+   ]
+  ],
+  "iataCode": [
+   "VAR",
+   null,
+   "WMB",
+   "KVX",
+   "BZO",
+   null,
+   null,
+   "VYS",
+   "BJY",
+   null
+  ],
+  "icaoCode": [
+   "LBWN",
+   "ESMV",
+   "YWBL",
+   "USKK",
+   "LIPB",
+   "LGKN",
+   "LZMA",
+   "KVYS",
+   "LYBT",
+   null
+  ],
+  "locId": [
+   "BUNH15552:6:BU",
+   "57.186/14.040:29:SW",
+   "ASXX1429:1:AS",
+   "RSKE6669:1:RS",
+   "ITTA1406:1:IT",
+   "GRXX6157:1:GR",
+   "LOXX4871:1:LO",
+   "61375:4:US",
+   "44.679/19.652:29:NS",
+   "53.382/60.975:29:SR"
+  ],
+  "locationCategory": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "pwsId": [
+   "IVARNA46",
+   "IJNKPING12",
+   "IWARRN110",
+   null,
+   "IVAHRN13",
+   "IVARNA43",
+   "IVARN7",
+   "KILVARNA11",
+   "IABAC13",
+   null
+  ],
+  "type": [
+   "city",
+   "city",
+   "city",
+   "city",
+   "city",
+   "city",
+   "city",
+   "city",
+   "city",
+   "city"
+  ]
+ }
+}

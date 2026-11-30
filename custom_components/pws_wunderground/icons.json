@@ -1,0 +1,119 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "station_offline": {
+        "default": "mdi:access-point-network-off",
+        "state": {
+          "off": "mdi:access-point-network"
+        }
+      }
+    },
+    "sensor": {
+      "active_station": {
+        "default": "mdi:access-point"
+      },
+      "dew_point": {
+        "default": "mdi:water"
+      },
+      "elevation": {
+        "default": "mdi:elevation-rise"
+      },
+      "forecast_summary": {
+        "default": "mdi:text-box-outline"
+      },
+      "forecast_summary_current": {
+        "default": "mdi:text-box-outline"
+      },
+      "heat_index": {
+        "default": "mdi:thermometer-high"
+      },
+      "local_observation_time": {
+        "default": "mdi:clock-outline"
+      },
+      "moon_phase": {
+        "default": "mdi:moon-waning-crescent"
+      },
+      "neighborhood": {
+        "default": "mdi:map-marker"
+      },
+      "precipitation_amount": {
+        "default": "mdi:umbrella"
+      },
+      "precipitation_amount_current": {
+        "default": "mdi:umbrella"
+      },
+      "precipitation_last_24h": {
+        "default": "mdi:weather-pouring"
+      },
+      "precipitation_last_hour": {
+        "default": "mdi:weather-pouring"
+      },
+      "precipitation_probability": {
+        "default": "mdi:umbrella-outline"
+      },
+      "precipitation_probability_current": {
+        "default": "mdi:umbrella-outline"
+      },
+      "precipitation_rate": {
+        "default": "mdi:weather-rainy"
+      },
+      "precipitation_today": {
+        "default": "mdi:umbrella"
+      },
+      "precipitation_yesterday": {
+        "default": "mdi:umbrella"
+      },
+      "pressure_change": {
+        "default": "mdi:gauge"
+      },
+      "pressure_trend": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "falling_quickly": "mdi:trending-down",
+          "falling": "mdi:trending-down",
+          "rising": "mdi:trending-up",
+          "rising_quickly": "mdi:trending-up"
+        }
+      },
+      "quality_control": {
+        "default": "mdi:check-decagram"
+      },
+      "snow_amount": {
+        "default": "mdi:snowflake"
+      },
+      "solar_calibration": {
+        "default": "mdi:tune-vertical"
+      },
+      "station_id": {
+        "default": "mdi:identifier"
+      },
+      "sunrise": {
+        "default": "mdi:weather-sunset-up"
+      },
+      "sunset": {
+        "default": "mdi:weather-sunset-down"
+      },
+      "temperature_high_today": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "temperature_low_today": {
+        "default": "mdi:thermometer-chevron-down"
+      },
+      "uv_index": {
+        "default": "mdi:sunglasses"
+      },
+      "weather_summary": {
+        "default": "mdi:text-box-outline"
+      },
+      "wind_chill": {
+        "default": "mdi:thermometer-low"
+      },
+      "wind_direction_cardinal": {
+        "default": "mdi:compass-outline"
+      },
+      "wind_gust_high_today": {
+        "default": "mdi:weather-windy-variant"
+      }
+    }
+  }
+}

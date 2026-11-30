@@ -1,0 +1,12 @@
+{
+  "domain": "pws_wunderground",
+  "name": "Weather Underground PWS",
+  "codeowners": ["@rudizl"],
+  "config_flow": true,
+  "documentation": "https://github.com/rudizl/pws_wunderground",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/rudizl/pws_wunderground/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

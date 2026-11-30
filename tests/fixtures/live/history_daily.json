@@ -1,0 +1,45 @@
+{
+ "observations": [
+  {
+   "stationID": "IVARNA103",
+   "tz": "Europe/Sofia",
+   "obsTimeUtc": "2026-11-29T21:59:58Z",
+   "obsTimeLocal": "2026-11-29 23:59:58",
+   "epoch": 1795989598,
+   "lat": 43.26,
+   "lon": 28.01,
+   "solarRadiationHigh": 135.5,
+   "uvHigh": 1.0,
+   "winddirAvg": 9,
+   "humidityHigh": 93.0,
+   "humidityLow": 76.0,
+   "humidityAvg": 84.4,
+   "qcStatus": 1,
+   "metric": {
+    "tempHigh": -0.7,
+    "tempLow": -2.2,
+    "tempAvg": -1.6,
+    "windspeedHigh": 38.9,
+    "windspeedLow": 0.0,
+    "windspeedAvg": 12.9,
+    "windgustHigh": 53.3,
+    "windgustLow": 15.5,
+    "windgustAvg": 29.7,
+    "dewptHigh": -2.7,
+    "dewptLow": -5.7,
+    "dewptAvg": -3.9,
+    "windchillHigh": -0.7,
+    "windchillLow": -9.9,
+    "windchillAvg": -5.7,
+    "heatindexHigh": -0.7,
+    "heatindexLow": -2.2,
+    "heatindexAvg": -1.6,
+    "pressureMax": 1035.79,
+    "pressureMin": 1028.62,
+    "pressureTrend": 0.28,
+    "precipRate": 0.0,
+    "precipTotal": 0.0
+   }
+  }
+ ]
+}

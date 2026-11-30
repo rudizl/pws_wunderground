@@ -1,0 +1,63 @@
+"""Weather Underground personal weather stations for Home Assistant."""
+
+from __future__ import annotations
+
+from homeassistant.const import CONF_API_KEY, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util.unit_system import METRIC_SYSTEM
+
+from .api import WundergroundClient, WundergroundNoDataError
+from .coordinator import (
+    ForecastCoordinator,
+    ObservationCoordinator,
+    PwsConfigEntry,
+    PwsData,
+    SummaryCoordinator,
+    calibration_store,
+)
+
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.WEATHER]
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: PwsConfigEntry) -> bool:
+    """Set up a station."""
+    client = WundergroundClient(
+        async_get_clientsession(hass),
+        entry.data[CONF_API_KEY],
+        metric=hass.config.units is METRIC_SYSTEM,
+    )
+    observations = ObservationCoordinator(hass, entry, client)
+    summaries = SummaryCoordinator(hass, entry, client)
+    forecast = ForecastCoordinator(hass, entry, client, observations)
+
+    await observations.async_prepare()
+    await observations.async_refresh()
+    if not observations.last_update_success:
+        error = observations.last_exception
+        if isinstance(error, ConfigEntryAuthFailed):
+            raise error
+        # A station that is not reporting is a state to show, not a reason to
+        # keep the entry from loading; anything else is retried by Home
+        # Assistant
+        if not isinstance(getattr(error, "__cause__", None), WundergroundNoDataError):
+            raise ConfigEntryNotReady(str(error)) from error
+
+    # These two have their own entities to mark unavailable when they fail
+    await summaries.async_refresh()
+    await forecast.async_refresh()
+
+    entry.runtime_data = PwsData(observations, summaries, forecast)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: PwsConfigEntry) -> bool:
+    """Unload a station."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: PwsConfigEntry) -> None:
+    """Delete what the entry stored."""
+    await calibration_store(hass, entry.entry_id).async_remove()

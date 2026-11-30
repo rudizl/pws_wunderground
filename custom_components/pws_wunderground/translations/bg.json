@@ -1,0 +1,253 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Добавяне на метеостанция",
+        "description": "Въведете API ключ за Weather Underground и ID на станцията. Ключовете са на {api_keys_url}",
+        "data": {
+          "api_key": "API ключ",
+          "station_id": "ID на станцията"
+        },
+        "data_description": {
+          "api_key": "Ключът от страницата с API ключове в Weather Underground.",
+          "station_id": "ID на станцията, както го показва Weather Underground, например IVARNA103. Не ключът на станцията."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Нов API ключ",
+        "description": "Weather Underground отхвърли записания API ключ на станция {station}. Въведете валиден. Ключовете са на {api_keys_url}",
+        "data": {
+          "api_key": "API ключ"
+        },
+        "data_description": {
+          "api_key": "Ключът от страницата с API ключове в Weather Underground."
+        }
+      },
+      "reconfigure": {
+        "title": "Смяна на API ключа",
+        "description": "Въведете новия API ключ за станция {station}. Ключовете са на {api_keys_url}",
+        "data": {
+          "api_key": "API ключ"
+        },
+        "data_description": {
+          "api_key": "Ключът от страницата с API ключове в Weather Underground."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Weather Underground не приема този API ключ.",
+      "station_not_reporting": "Weather Underground няма скорошно наблюдение от тази станция. Проверете ID-то (не ключа на станцията) и дали станцията е предавала през последния час.",
+      "cannot_connect": "Няма връзка с API-то на Weather Underground. Проверете мрежата и опитайте отново."
+    },
+    "abort": {
+      "already_configured": "Тази станция вече е добавена.",
+      "reauth_successful": "API ключът е обновен.",
+      "reconfigure_successful": "API ключът е сменен."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "language": "Език на прогнозата",
+          "calendar_day_temperature": "Дневен максимум и минимум по календарен ден",
+          "fallback_station": "Ползвай близка станция, докато тази мълчи"
+        },
+        "data_description": {
+          "language": "Език на текстовете и на имената на дните в прогнозата. Имената на обектите следват езика на Home Assistant.",
+          "calendar_day_temperature": "Дневният максимум и минимум се взимат от полунощ до полунощ вместо от 7 до 7 ч.",
+          "fallback_station": "Когато станцията не отговаря, данните идват от най-близката работеща станция, докато тази се върне. До 288 допълнителни заявки на ден, докато трае."
+        }
+      }
+    }
+  },
+  "issues": {
+    "station_offline": {
+      "title": "Станция {station} не предава",
+      "description": "Weather Underground няма наблюдение от {station} от {since}. Проверете захранването и мрежата на станцията и дали още качва данни в Weather Underground. Съобщението изчезва само, когато станцията започне да предава отново."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "station_offline": {
+        "name": "Станцията не предава"
+      }
+    },
+    "sensor": {
+      "temperature": {
+        "name": "Температура"
+      },
+      "dew_point": {
+        "name": "Точка на оросяване"
+      },
+      "heat_index": {
+        "name": "Топлинен индекс"
+      },
+      "wind_chill": {
+        "name": "Охлаждане от вятъра"
+      },
+      "humidity": {
+        "name": "Относителна влажност"
+      },
+      "pressure": {
+        "name": "Налягане"
+      },
+      "wind_speed": {
+        "name": "Скорост на вятъра"
+      },
+      "wind_gust": {
+        "name": "Пориви на вятъра"
+      },
+      "wind_direction": {
+        "name": "Посока на вятъра"
+      },
+      "wind_direction_cardinal": {
+        "name": "Посока на вятъра (компас)",
+        "state": {
+          "n": "С",
+          "nne": "ССИ",
+          "ne": "СИ",
+          "ene": "ИСИ",
+          "e": "И",
+          "ese": "ИЮИ",
+          "se": "ЮИ",
+          "sse": "ЮЮИ",
+          "s": "Ю",
+          "ssw": "ЮЮЗ",
+          "sw": "ЮЗ",
+          "wsw": "ЗЮЗ",
+          "w": "З",
+          "wnw": "ЗСЗ",
+          "nw": "СЗ",
+          "nnw": "ССЗ"
+        }
+      },
+      "precipitation_rate": {
+        "name": "Интензивност на валежа"
+      },
+      "precipitation_today": {
+        "name": "Валеж днес"
+      },
+      "precipitation_last_hour": {
+        "name": "Валеж за последния час"
+      },
+      "precipitation_last_24h": {
+        "name": "Валеж за последните 24 часа"
+      },
+      "pressure_change": {
+        "name": "Промяна на налягането за 3 часа"
+      },
+      "pressure_trend": {
+        "name": "Тенденция на налягането",
+        "state": {
+          "falling_quickly": "Бързо спада",
+          "falling": "Спада",
+          "steady": "Стабилно",
+          "rising": "Расте",
+          "rising_quickly": "Бързо расте"
+        }
+      },
+      "solar_radiation": {
+        "name": "Слънчева радиация"
+      },
+      "uv_index": {
+        "name": "UV индекс"
+      },
+      "elevation": {
+        "name": "Надморска височина"
+      },
+      "observation_time": {
+        "name": "Време на наблюдение"
+      },
+      "local_observation_time": {
+        "name": "Местно време на наблюдение"
+      },
+      "quality_control": {
+        "name": "Контрол на качеството",
+        "state": {
+          "passed": "Преминал",
+          "suspect": "Възможно грешен",
+          "not_checked": "Непроверен"
+        }
+      },
+      "neighborhood": {
+        "name": "Квартал"
+      },
+      "station_id": {
+        "name": "ID на станцията"
+      },
+      "active_station": {
+        "name": "Активна станция"
+      },
+      "solar_calibration": {
+        "name": "Калибриране на слънчевия сензор"
+      },
+      "temperature_high_today": {
+        "name": "Максимална температура днес"
+      },
+      "temperature_low_today": {
+        "name": "Минимална температура днес"
+      },
+      "wind_gust_high_today": {
+        "name": "Най-силен порив днес"
+      },
+      "humidity_high_today": {
+        "name": "Максимална влажност днес"
+      },
+      "humidity_low_today": {
+        "name": "Минимална влажност днес"
+      },
+      "pressure_high_today": {
+        "name": "Максимално налягане днес"
+      },
+      "pressure_low_today": {
+        "name": "Минимално налягане днес"
+      },
+      "precipitation_yesterday": {
+        "name": "Валеж вчера"
+      },
+      "sunrise": {
+        "name": "Изгрев"
+      },
+      "sunset": {
+        "name": "Залез"
+      },
+      "moon_phase": {
+        "name": "Лунна фаза"
+      },
+      "forecast_summary_current": {
+        "name": "Прогноза за текущия период"
+      },
+      "forecast_temperature_current": {
+        "name": "Прогнозна температура за текущия период"
+      },
+      "precipitation_probability_current": {
+        "name": "Вероятност за валеж в текущия период"
+      },
+      "precipitation_amount_current": {
+        "name": "Количество валеж в текущия период"
+      },
+      "weather_summary": {
+        "name": "Времето"
+      },
+      "snow_amount": {
+        "name": "Количество сняг"
+      },
+      "forecast_temperature": {
+        "name": "Прогнозна температура"
+      },
+      "forecast_summary": {
+        "name": "Прогноза"
+      },
+      "average_wind": {
+        "name": "Среден вятър"
+      },
+      "precipitation_amount": {
+        "name": "Количество валеж"
+      },
+      "precipitation_probability": {
+        "name": "Вероятност за валеж"
+      }
+    }
+  }
+}
