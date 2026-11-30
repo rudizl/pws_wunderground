@@ -1,0 +1,48 @@
+{
+ "location": {
+  "latitude": 43.29,
+  "longitude": 28.04,
+  "city": "Варна",
+  "locale": {
+   "locale1": null,
+   "locale2": "Варна",
+   "locale3": null,
+   "locale4": null
+  },
+  "neighborhood": null,
+  "adminDistrict": "Варна",
+  "adminDistrictCode": null,
+  "postalCode": "9007",
+  "postalKey": "9007:BG",
+  "country": "България",
+  "countryCode": "BG",
+  "ianaTimeZone": "Europe/Sofia",
+  "displayName": "Варна",
+  "dstEnd": "2026-10-25T03:00:00+0200",
+  "dstStart": "2027-03-28T04:00:00+0300",
+  "dmaCd": null,
+  "placeId": "75b790973e9246bb09655b7fb67125b33808e3dc149625bb3730622485592b79",
+  "featureId": "postcode.33517079",
+  "disputedArea": false,
+  "disputedCountries": null,
+  "disputedCountryCodes": null,
+  "disputedCustomers": null,
+  "disputedShowCountry": [
+   false
+  ],
+  "canonicalCityId": "7a7ef9637f2525d58d88a21c65f284a4",
+  "countyId": null,
+  "locId": "BUXX0080:1:BU",
+  "locationCategory": null,
+  "pollenId": null,
+  "pwsId": "IVARNA167",
+  "regionalSatellite": "eur",
+  "tideId": null,
+  "type": "postal",
+  "zoneId": "BG026",
+  "airportName": null,
+  "displayContext": "Варна, 9007, България",
+  "icaoCode": null,
+  "iataCode": null
+ }
+}

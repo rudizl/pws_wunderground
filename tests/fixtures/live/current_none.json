@@ -1,0 +1,33 @@
+{
+ "observations": [
+  {
+   "stationID": "IVARNA103",
+   "obsTimeUtc": "2026-11-30T17:08:31Z",
+   "obsTimeLocal": "2026-11-30 19:08:31",
+   "neighborhood": "Varna",
+   "softwareType": "GW1100A_V2.4.6",
+   "country": "BG",
+   "solarRadiation": 0.0,
+   "lon": 28.01,
+   "realtimeFrequency": null,
+   "epoch": 1796058511,
+   "lat": 43.26,
+   "uv": 0.0,
+   "winddir": 351,
+   "humidity": 76,
+   "qcStatus": 1,
+   "metric": {
+    "temp": -3,
+    "heatIndex": -3,
+    "dewpt": -6,
+    "windChill": -6,
+    "windSpeed": 7,
+    "windGust": 21,
+    "pressure": 1037.59,
+    "precipRate": 0.0,
+    "precipTotal": 0.0,
+    "elev": 190
+   }
+  }
+ ]
+}

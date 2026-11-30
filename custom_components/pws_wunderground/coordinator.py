@@ -1,0 +1,563 @@
+"""Data coordinators: station observations, daily summaries and the forecast.
+
+The three have different refresh needs and fail independently, so each has
+its own coordinator.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, tzinfo
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_LANGUAGE, CONF_LATITUDE, CONF_LONGITUDE
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_track_point_in_utc_time
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
+
+from .api import (
+    NearbyStation,
+    WundergroundAuthError,
+    WundergroundClient,
+    WundergroundError,
+    WundergroundNoDataError,
+)
+from .condition import SkyTracker, SolarCalibration, clear_sky_ratio, sun_elevation
+from .const import (
+    CONF_FALLBACK_STATION,
+    CONF_STATION_ID,
+    DEFAULT_LANGUAGE,
+    DOMAIN,
+    FORECAST_GRACE,
+    FORECAST_INTERVAL,
+    FORECAST_RETRY_INTERVAL,
+    NEARBY_MAX_AGE,
+    NEARBY_MAX_SILENCE,
+    NEARBY_TRIES,
+    OBSERVATION_INTERVAL,
+    OFFLINE_ISSUE_AFTER,
+    SUMMARY_INTERVAL,
+    YESTERDAY_RETRY,
+    YESTERDAY_SETTLED_AT,
+)
+from .forecast import Forecast
+from .station import (
+    PressureSeries,
+    RainSeries,
+    pressure_trend,
+    rain_last_24h,
+    record_day,
+    record_epoch,
+    record_pressure,
+    record_rain_total,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+STORAGE_VERSION = 1
+CALIBRATION_SAVE_DELAY = 600
+
+type PwsConfigEntry = ConfigEntry[PwsData]
+
+
+@dataclass(slots=True)
+class PwsData:
+    """What a config entry keeps while it is loaded."""
+
+    observations: ObservationCoordinator
+    summaries: SummaryCoordinator
+    forecast: ForecastCoordinator
+
+
+def calibration_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Return the store of the radiation sensor's calibration."""
+    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.solar_calibration")
+
+
+class PwsCoordinator[DataT](DataUpdateCoordinator[DataT]):
+    """Shared base: the client, the station and the error mapping."""
+
+    config_entry: PwsConfigEntry
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: PwsConfigEntry,
+        client: WundergroundClient,
+        *,
+        name: str,
+        update_interval: timedelta,
+    ) -> None:
+        """Set up the coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} {name}",
+            update_interval=update_interval,
+        )
+        self.client = client
+        self.station_id: str = entry.data[CONF_STATION_ID]
+
+    @property
+    def metric(self) -> bool:
+        """Whether values are in metric units."""
+        return self.client.metric
+
+    @property
+    def ready(self) -> bool:
+        """Whether the data can be shown as current."""
+        return self.last_update_success
+
+    async def _async_update_data(self) -> DataT:
+        try:
+            return await self._async_fetch()
+        except WundergroundAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except WundergroundError as err:
+            raise UpdateFailed(str(err)) from err
+
+    async def _async_fetch(self) -> DataT:
+        raise NotImplementedError
+
+
+class ObservationCoordinator(PwsCoordinator[dict[str, Any]]):
+    """The station's latest observation.
+
+    Besides the snapshot it keeps what needs the snapshots before it: rain in
+    the last hour and day, the pressure tendency, the smoothed sky class and
+    the calibration of the radiation sensor. With the fallback option on it
+    reads the nearest working station while its own is silent.
+    """
+
+    def __init__(
+        self, hass: HomeAssistant, entry: PwsConfigEntry, client: WundergroundClient
+    ) -> None:
+        """Set up the coordinator."""
+        super().__init__(
+            hass,
+            entry,
+            client,
+            name="observations",
+            update_interval=OBSERVATION_INTERVAL,
+        )
+        self.rain = RainSeries()
+        self.pressure = PressureSeries()
+        self.sky = SkyTracker()
+        self.calibration = SolarCalibration()
+        self.active_station = self.station_id
+        self.fallback_distance_km: float | None = None
+        self.last_report: datetime | None = None
+        self.silent_since: datetime | None = None
+        self._fallback: bool = entry.options.get(CONF_FALLBACK_STATION, False)
+        self._location: tuple[float, float] | None = None
+        if CONF_LATITUDE in entry.data and CONF_LONGITUDE in entry.data:
+            self._location = (entry.data[CONF_LATITUDE], entry.data[CONF_LONGITUDE])
+        self._nearby: list[NearbyStation] = []
+        self._nearby_read: datetime | None = None
+        self._yesterday: list[dict[str, Any]] = []
+        self._yesterday_for: str | None = None
+        self._yesterday_settled = False
+        self._yesterday_retry: datetime | None = None
+        self._store = calibration_store(hass, entry.entry_id)
+
+    # Startup -----------------------------------------------------------------
+
+    async def async_prepare(self) -> None:
+        """Load the calibration and fill the buffers from today's history.
+
+        Call once, before the first refresh.
+        """
+        if stored := await self._store.async_load():
+            self.calibration = SolarCalibration(stored.get("daily_max"))
+        try:
+            await self._async_seed()
+        except WundergroundAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+
+    async def _async_seed(self) -> None:
+        """Fill the rain and pressure buffers from the own station's history.
+
+        Without it the derived values start empty and take an hour (rain) or
+        three (pressure) to appear. A failure only means they do start that
+        way.
+        """
+        try:
+            today = await self.client.async_today(self.station_id)
+        except WundergroundAuthError:
+            raise
+        except WundergroundError as err:
+            _LOGGER.debug("No history to start from: %s", err)
+            return
+        if today:
+            await self._async_load_yesterday(today[-1])
+        for record in sorted(
+            [*self._yesterday, *today], key=lambda r: record_epoch(r) or 0
+        ):
+            self._remember_totals(record)
+
+    # Refresh -----------------------------------------------------------------
+
+    async def _async_fetch(self) -> dict[str, Any]:
+        now = dt_util.utcnow()
+        try:
+            record = await self.client.async_current(self.station_id)
+        except WundergroundNoDataError as err:
+            # The API is there and has nothing from the station. A network
+            # or server problem is not the station's silence and is left to
+            # the next refresh.
+            if self.silent_since is None:
+                self.silent_since = self.last_report or now
+            self._update_offline_issue(now)
+            if not self._fallback:
+                raise
+            record = await self._async_read_fallback(err)
+        else:
+            epoch = record_epoch(record)
+            self.last_report = (
+                dt_util.utc_from_timestamp(epoch) if epoch is not None else now
+            )
+            self.silent_since = None
+            self._update_offline_issue(now)
+            if self._use_station(self.station_id, None):
+                # Back from a fallback station: the own history is there again
+                await self._async_seed()
+            if record.get("lat") is not None and record.get("lon") is not None:
+                self._location = (record["lat"], record["lon"])
+
+        self._remember(record)
+        await self._async_load_yesterday(record)
+        return record
+
+    def _use_station(self, station_id: str, distance_km: float | None) -> bool:
+        """Switch the source; return whether it changed.
+
+        One station's buffers say nothing about another's, so they start over.
+        """
+        changed = station_id != self.active_station
+        if changed:
+            _LOGGER.info("Reading weather station %s", station_id)
+            self.rain.clear()
+            self.pressure.clear()
+            self.sky.reset()
+        self.active_station = station_id
+        self.fallback_distance_km = distance_km
+        return changed
+
+    def _remember_totals(self, record: dict[str, Any]) -> int | None:
+        """Add a record to the rain and pressure buffers; return its epoch."""
+        epoch = record_epoch(record)
+        if epoch is None:
+            return None
+        if (total := record_rain_total(record)) is not None:
+            self.rain.add(epoch, total, record_day(record))
+        if (pressure := record_pressure(record)) is not None:
+            self.pressure.add(epoch, pressure)
+        return epoch
+
+    def _remember(self, record: dict[str, Any]) -> None:
+        epoch = self._remember_totals(record)
+        lat, lon = record.get("lat"), record.get("lon")
+        if epoch is None or lat is None or lon is None:
+            return
+        when = dt_util.utc_from_timestamp(epoch)
+        elevation = sun_elevation(lat, lon, when)
+        ratio = clear_sky_ratio(record.get("solarRadiation"), elevation)
+        if self.reading_own_station:
+            # Only the own sensor is calibrated; another station's is not
+            if ratio is not None and self.calibration.add(
+                dt_util.as_local(when).date(), ratio, elevation
+            ):
+                self._store.async_delay_save(
+                    self.calibration.as_dict, CALIBRATION_SAVE_DELAY
+                )
+            ratio = self.calibration.apply(ratio)
+        self.sky.add(epoch, ratio)
+
+    # Fallback station --------------------------------------------------------
+
+    async def _async_read_fallback(
+        self, own_error: WundergroundError
+    ) -> dict[str, Any]:
+        """Read the nearest working station instead of the silent own one."""
+        await self._async_load_nearby()
+        for station in self._nearby_candidates():
+            try:
+                record = await self.client.async_current(station.station_id)
+            except WundergroundAuthError:
+                raise
+            except WundergroundError:
+                continue
+            self._use_station(station.station_id, station.distance_km)
+            return record
+        raise own_error
+
+    async def _async_load_nearby(self) -> None:
+        """Read the stations around this one, once a day."""
+        now = dt_util.utcnow()
+        if self._nearby_read and now - self._nearby_read < NEARBY_MAX_AGE:
+            return
+        if self._location is None:
+            return
+        try:
+            self._nearby = await self.client.async_nearby_stations(*self._location)
+        except WundergroundAuthError:
+            raise
+        except WundergroundError as err:
+            _LOGGER.debug("Nearby stations not available: %s", err)
+            return
+        self._nearby_read = now
+
+    def _nearby_candidates(self) -> list[NearbyStation]:
+        """Other stations, nearest first, that passed QC and reported lately."""
+        oldest = dt_util.utcnow().timestamp() - NEARBY_MAX_SILENCE.total_seconds()
+        return [
+            station
+            for station in self._nearby
+            if station.station_id != self.station_id
+            and station.qc_passed
+            and (station.updated is None or station.updated >= oldest)
+        ][:NEARBY_TRIES]
+
+    # Offline repair ----------------------------------------------------------
+
+    def _update_offline_issue(self, now: datetime) -> None:
+        """Raise a repair issue after an hour of silence, clear it after."""
+        issue_id = f"station_offline_{self.station_id.lower()}"
+        silent = self.silent_since
+        if silent is None or now - silent < OFFLINE_ISSUE_AFTER:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="station_offline",
+            translation_placeholders={
+                "station": self.station_id,
+                "since": dt_util.as_local(silent).strftime("%Y-%m-%d %H:%M"),
+            },
+        )
+
+    # Yesterday's history -----------------------------------------------------
+
+    async def _async_load_yesterday(self, record: dict[str, Any]) -> None:
+        """Read the own station's records of the previous local day.
+
+        Once a day, and once more half an hour into the day: read right after
+        midnight, the history can lack the last minutes of the day before. A
+        failed read is tried again an hour later. `record` is the latest
+        observation; it tells the station's local date and time.
+        """
+        stamp = record.get("obsTimeLocal")
+        if not isinstance(stamp, str) or len(stamp) < 16:
+            return
+        today, settled = stamp[:10], stamp[11:16] >= YESTERDAY_SETTLED_AT
+        if self._yesterday_for == today and (self._yesterday_settled or not settled):
+            return
+        now = dt_util.utcnow()
+        if self._yesterday_retry is not None and now < self._yesterday_retry:
+            return
+        try:
+            day = date.fromisoformat(today) - timedelta(days=1)
+            records = await self.client.async_history(self.station_id, day)
+        except WundergroundAuthError:
+            raise
+        except WundergroundNoDataError:
+            records = []  # the station did not report that day
+        except (WundergroundError, ValueError) as err:
+            _LOGGER.debug("Yesterday's history not available: %s", err)
+            self._yesterday_retry = now + YESTERDAY_RETRY
+            return
+        self._yesterday = records
+        self._yesterday_for, self._yesterday_settled = today, settled
+        self._yesterday_retry = None
+
+    # What the entities read --------------------------------------------------
+
+    @property
+    def reading_own_station(self) -> bool:
+        """Whether the data comes from the configured station."""
+        return self.active_station == self.station_id
+
+    @property
+    def station_offline(self) -> bool:
+        """Whether the API had no observation from the configured station."""
+        return self.silent_since is not None
+
+    @property
+    def location(self) -> tuple[float, float] | None:
+        """Latitude and longitude of the configured station."""
+        return self._location
+
+    @property
+    def rain_last_hour(self) -> float | None:
+        """Rain over the last 60 minutes."""
+        return self.rain.last_hour
+
+    @property
+    def rain_last_24h(self) -> float | None:
+        """Rain over the last 24 hours (own station only)."""
+        record = self.data
+        if not record or not self.reading_own_station:
+            return None
+        try:
+            now_local = datetime.fromisoformat(record["obsTimeLocal"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        return rain_last_24h(record_rain_total(record), self._yesterday, now_local)
+
+    @property
+    def pressure_change(self) -> float | None:
+        """Pressure change over the last 3 hours."""
+        return self.pressure.change_3h
+
+    @property
+    def pressure_trend(self) -> str | None:
+        """Tendency class of the 3-hour pressure change."""
+        return pressure_trend(self.pressure.change_3h, self.metric)
+
+    @property
+    def sun_elevation(self) -> float | None:
+        """Sun elevation at the time and place of the latest observation."""
+        record = self.data or {}
+        epoch = record_epoch(record)
+        lat, lon = record.get("lat"), record.get("lon")
+        if epoch is None or lat is None or lon is None:
+            return None
+        return sun_elevation(lat, lon, dt_util.utc_from_timestamp(epoch))
+
+    def value(self, field: str) -> Any:
+        """Return a field of the latest observation."""
+        return (self.data or {}).get(field)
+
+    def number(self, field: str) -> float | None:
+        """Return a numeric field of the latest observation."""
+        value = self.value(field)
+        return value if isinstance(value, (int, float)) else None
+
+
+class SummaryCoordinator(PwsCoordinator[list[dict[str, Any]]]):
+    """Daily summaries of the station for the last 7 days, today included."""
+
+    def __init__(
+        self, hass: HomeAssistant, entry: PwsConfigEntry, client: WundergroundClient
+    ) -> None:
+        """Set up the coordinator."""
+        super().__init__(
+            hass,
+            entry,
+            client,
+            name="daily summaries",
+            update_interval=SUMMARY_INTERVAL,
+        )
+        self._time_zone: tzinfo | None = None
+
+    async def _async_fetch(self) -> list[dict[str, Any]]:
+        summaries = await self.client.async_daily_summaries(self.station_id)
+        summaries.sort(key=lambda record: record_epoch(record) or 0)
+        # Each record names the station's time zone; "today" is a date there
+        if summaries and (name := summaries[-1].get("tz")):
+            self._time_zone = await dt_util.async_get_time_zone(name)
+        return summaries
+
+    def day(self, days_ago: int = 0) -> dict[str, Any] | None:
+        """Return the summary of today (0), yesterday (1) and so on."""
+        today = dt_util.now(self._time_zone or dt_util.DEFAULT_TIME_ZONE).date()
+        wanted = (today - timedelta(days=days_ago)).isoformat()
+        for record in self.data or []:
+            if record_day(record) == wanted:
+                return record
+        return None
+
+    def value(self, field: str, days_ago: int = 0) -> Any:
+        """Return a field of a day's summary."""
+        return (self.day(days_ago) or {}).get(field)
+
+
+class ForecastCoordinator(PwsCoordinator[Forecast]):
+    """The daily forecast for the station's location.
+
+    A forecast does not go stale in half an hour, so one failed refresh does
+    not take it away: the last one stays in use for FORECAST_GRACE after the
+    last good refresh, while the refresh is retried at a faster pace.
+    """
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: PwsConfigEntry,
+        client: WundergroundClient,
+        observations: ObservationCoordinator,
+    ) -> None:
+        """Set up the coordinator."""
+        super().__init__(
+            hass, entry, client, name="forecast", update_interval=FORECAST_INTERVAL
+        )
+        self._observations = observations
+        self._language: str = entry.options.get(CONF_LANGUAGE, DEFAULT_LANGUAGE)
+        self._last_success: datetime | None = None
+        self._grace_unsub: CALLBACK_TYPE | None = None
+
+    async def _async_fetch(self) -> Forecast:
+        location = self._observations.location
+        if location is None:
+            raise UpdateFailed("The station's location is not known yet")
+        try:
+            raw = await self.client.async_forecast(*location, self._language)
+        except WundergroundError:
+            self.update_interval = FORECAST_RETRY_INTERVAL
+            self._schedule_grace_end()
+            raise
+        self.update_interval = FORECAST_INTERVAL
+        self._last_success = dt_util.utcnow()
+        self._cancel_grace_end()
+        return Forecast(raw)
+
+    @property
+    def ready(self) -> bool:
+        """Whether there is a forecast that can still be shown."""
+        if self.data is None or self._last_success is None:
+            return False
+        if self.last_update_success:
+            return True
+        return dt_util.utcnow() - self._last_success <= FORECAST_GRACE
+
+    def _schedule_grace_end(self) -> None:
+        """Tell the entities when the grace period is over.
+
+        A coordinator does not call its listeners on a second failure in a
+        row, so without this they would keep the old forecast until the API
+        is back.
+        """
+        if self._grace_unsub is not None or self._last_success is None:
+            return
+
+        @callback
+        def grace_over(_now: datetime) -> None:
+            self._grace_unsub = None
+            self.async_update_listeners()
+
+        self._grace_unsub = async_track_point_in_utc_time(
+            self.hass,
+            grace_over,
+            self._last_success + FORECAST_GRACE + timedelta(seconds=1),
+        )
+
+    def _cancel_grace_end(self) -> None:
+        if self._grace_unsub is not None:
+            self._grace_unsub()
+            self._grace_unsub = None
+
+    async def async_shutdown(self) -> None:
+        """Cancel the grace timer with the coordinator."""
+        self._cancel_grace_end()
+        await super().async_shutdown()

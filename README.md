@@ -1,0 +1,129 @@
+# Weather Underground PWS for Home Assistant
+
+<img src="custom_components/pws_wunderground/brand/icon.png" alt="" width="96" align="right">
+
+A Home Assistant integration for personal weather stations that upload to
+[Weather Underground](https://www.wunderground.com/). It reads your station's
+observations, its daily summaries and the 5-day forecast for its location,
+and works out the current condition from what the station itself measures.
+
+You need a station registered at Weather Underground and the API key that
+comes with it. Keys are listed at
+<https://www.wunderground.com/member/api-keys>.
+
+Requires Home Assistant 2025.8 or newer.
+
+## What you get
+
+For each station there is one device with:
+
+- a **weather entity** with the station's current values and a daily and a
+  twice-daily forecast;
+- **sensors** for everything the station reports: temperature, dew point,
+  heat index, wind chill, humidity, pressure, wind speed, gust and direction,
+  rain rate, rain today, solar radiation and UV index;
+- sensors the integration works out from the station's recent history:
+  **rain in the last hour** and **in the last 24 hours**, the **pressure
+  change over 3 hours** and its **tendency** (falling quickly, falling,
+  steady, rising, rising quickly);
+- today's **highs and lows** and **yesterday's rain** from the station's
+  daily summary;
+- **sunrise, sunset and moon phase**, and the forecast for the running
+  12-hour period (summary, temperature, rain chance and amount);
+- a **Station offline** binary sensor, and a repair issue after an hour of
+  silence that clears by itself when the station reports again;
+- sensors per forecast day and per 12-hour period. These are off by default
+  because the weather entity carries the same forecast. Enable the ones you
+  want on the device page.
+
+Entity names follow the language of Home Assistant (English and Bulgarian
+ship with the integration). Entity IDs do not: they are built from the
+station ID and a fixed English suffix, for example
+`sensor.kcasanfr70_temperature`.
+
+## The current condition
+
+The API has no condition for the current observation, only a forecast. A
+forecast says "rainy" for a whole evening in which your station has not seen
+a drop. So the weather entity decides from the station first:
+
+1. **Rain at the gauge** means rain. Whether it falls as rain, sleet or snow
+   follows the wet-bulb temperature, which takes humidity into account: in
+   dry air it snows at a few degrees above zero. 7.6 mm/h and more is
+   pouring. With thunder in the forecast it is a thunderstorm.
+2. **Fog** when the dew point is within 1 °C of the temperature, the air is
+   calm and the sun is not getting through.
+3. **In daylight the solar radiation** is compared with what a clear sky
+   would give at that sun elevation. The ratio tells sunny, partly cloudy
+   and cloudy apart. It is the median of the last 20 minutes and has to pass
+   a line by a margin before the class changes, so a passing cloud does not
+   flip the icon every 5 minutes.
+4. Otherwise **the forecast** for the running period, corrected by the
+   gauge: a dry gauge turns forecast rain into cloudy.
+
+Radiation sensors read differently (Ecowitt stations derive W/m² from a lux
+reading). The integration learns what yours shows on clear days and scales
+the ratio by it. That takes a week of data to start. The **Solar sensor
+calibration** diagnostic sensor shows the factor.
+
+## Installation
+
+With [HACS](https://hacs.xyz/): add
+`https://github.com/rudizl/pws_wunderground` as a custom repository of type
+Integration, download **Weather Underground PWS** and restart Home Assistant.
+
+By hand: copy `custom_components/pws_wunderground` into the
+`custom_components` folder of your configuration and restart.
+
+Then go to **Settings > Devices & services > Add integration**, pick
+**Weather Underground PWS** and enter the API key and the station ID (the ID
+Weather Underground shows for the station, not the station key).
+
+## Options
+
+| Option | What it does |
+| --- | --- |
+| Forecast language | Language of the forecast texts and day names. Starts as the one closest to your Home Assistant language. |
+| Daily high and low by calendar day | Takes the daily high and low from midnight to midnight instead of 7 am to 7 am. |
+| Use a nearby station while this one is silent | Reads the nearest station that passed quality control and reported in the last hour, until yours is back. Off by default. |
+
+To replace the API key, use **Reconfigure** on the integration. If Weather
+Underground rejects the key, Home Assistant asks for a new one.
+
+## API calls
+
+A PWS key allows about 1500 calls a day and 30 a minute. One station uses
+about 435 a day: the observation every 5 minutes, the daily summary every 15,
+the forecast every 30, and yesterday's history twice a day. With the fallback
+option on, a silent station costs up to 288 more a day while it lasts.
+
+## Coming from wundergroundpws
+
+The entity IDs are the same as in the `wundergroundpws` integration, so
+dashboards, automations and long-term statistics carry over:
+
+1. Note which forecast sensors you use.
+2. Remove the `wundergroundpws` integration and its files.
+3. Install this one and add the station with the same ID.
+4. Enable the forecast sensors you noted.
+
+What is different: values always come with decimals, the forecast sensors are
+off until you enable them, and the forecast language starts from your Home
+Assistant language. Latitude and longitude are taken from the station.
+
+## Development
+
+```
+pip install -r requirements_test.txt
+pytest
+ruff check . && ruff format --check .
+mypy custom_components/pws_wunderground
+```
+
+The test fixtures are live API responses captured for one station; see
+`tests/fixtures/live/README.md`.
+
+## License
+
+MIT. Weather data is provided by Weather Underground. This project is not
+affiliated with Weather Underground or The Weather Company.

@@ -1,0 +1,253 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a weather station",
+        "description": "Enter a Weather Underground API key and the ID of your station. Keys are listed at {api_keys_url}",
+        "data": {
+          "api_key": "API key",
+          "station_id": "Station ID"
+        },
+        "data_description": {
+          "api_key": "The key from your Weather Underground API keys page.",
+          "station_id": "The ID of the station as Weather Underground shows it, for example KCASANFR70. Not the station key."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New API key",
+        "description": "Weather Underground rejected the saved API key of station {station}. Enter a valid one. Keys are listed at {api_keys_url}",
+        "data": {
+          "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "The key from your Weather Underground API keys page."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the API key",
+        "description": "Enter the new API key for station {station}. Keys are listed at {api_keys_url}",
+        "data": {
+          "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "The key from your Weather Underground API keys page."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Weather Underground does not accept this API key.",
+      "station_not_reporting": "Weather Underground has no recent observation for this station. Check the station ID (not the station key) and that the station has reported in the last hour.",
+      "cannot_connect": "Cannot reach the Weather Underground API. Check the network and try again."
+    },
+    "abort": {
+      "already_configured": "This station is already set up.",
+      "reauth_successful": "The API key was updated.",
+      "reconfigure_successful": "The API key was changed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "language": "Forecast language",
+          "calendar_day_temperature": "Daily high and low by calendar day",
+          "fallback_station": "Use a nearby station while this one is silent"
+        },
+        "data_description": {
+          "language": "Language of the forecast texts and of the day names. Entity names follow the language of Home Assistant.",
+          "calendar_day_temperature": "Take the daily high and low from midnight to midnight instead of 7 am to 7 am.",
+          "fallback_station": "When this station does not answer, read the nearest working station instead until it is back. Up to 288 extra API calls a day while that lasts."
+        }
+      }
+    }
+  },
+  "issues": {
+    "station_offline": {
+      "title": "Weather station {station} is not reporting",
+      "description": "Weather Underground has had no observation from {station} since {since}. Check the station's power and network connection, and that it still uploads to Weather Underground. This message goes away by itself when the station reports again."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "station_offline": {
+        "name": "Station offline"
+      }
+    },
+    "sensor": {
+      "temperature": {
+        "name": "Temperature"
+      },
+      "dew_point": {
+        "name": "Dew point"
+      },
+      "heat_index": {
+        "name": "Heat index"
+      },
+      "wind_chill": {
+        "name": "Wind chill"
+      },
+      "humidity": {
+        "name": "Relative humidity"
+      },
+      "pressure": {
+        "name": "Pressure"
+      },
+      "wind_speed": {
+        "name": "Wind speed"
+      },
+      "wind_gust": {
+        "name": "Wind gust"
+      },
+      "wind_direction": {
+        "name": "Wind direction"
+      },
+      "wind_direction_cardinal": {
+        "name": "Wind direction (compass)",
+        "state": {
+          "n": "N",
+          "nne": "NNE",
+          "ne": "NE",
+          "ene": "ENE",
+          "e": "E",
+          "ese": "ESE",
+          "se": "SE",
+          "sse": "SSE",
+          "s": "S",
+          "ssw": "SSW",
+          "sw": "SW",
+          "wsw": "WSW",
+          "w": "W",
+          "wnw": "WNW",
+          "nw": "NW",
+          "nnw": "NNW"
+        }
+      },
+      "precipitation_rate": {
+        "name": "Precipitation rate"
+      },
+      "precipitation_today": {
+        "name": "Precipitation today"
+      },
+      "precipitation_last_hour": {
+        "name": "Precipitation last hour"
+      },
+      "precipitation_last_24h": {
+        "name": "Precipitation last 24 hours"
+      },
+      "pressure_change": {
+        "name": "Pressure change 3 hours"
+      },
+      "pressure_trend": {
+        "name": "Pressure trend",
+        "state": {
+          "falling_quickly": "Falling quickly",
+          "falling": "Falling",
+          "steady": "Steady",
+          "rising": "Rising",
+          "rising_quickly": "Rising quickly"
+        }
+      },
+      "solar_radiation": {
+        "name": "Solar radiation"
+      },
+      "uv_index": {
+        "name": "UV index"
+      },
+      "elevation": {
+        "name": "Elevation"
+      },
+      "observation_time": {
+        "name": "Observation time"
+      },
+      "local_observation_time": {
+        "name": "Local observation time"
+      },
+      "quality_control": {
+        "name": "Quality control",
+        "state": {
+          "passed": "Passed",
+          "suspect": "Possibly incorrect",
+          "not_checked": "Not checked"
+        }
+      },
+      "neighborhood": {
+        "name": "Neighborhood"
+      },
+      "station_id": {
+        "name": "Station ID"
+      },
+      "active_station": {
+        "name": "Active station"
+      },
+      "solar_calibration": {
+        "name": "Solar sensor calibration"
+      },
+      "temperature_high_today": {
+        "name": "Temperature high today"
+      },
+      "temperature_low_today": {
+        "name": "Temperature low today"
+      },
+      "wind_gust_high_today": {
+        "name": "Wind gust high today"
+      },
+      "humidity_high_today": {
+        "name": "Humidity high today"
+      },
+      "humidity_low_today": {
+        "name": "Humidity low today"
+      },
+      "pressure_high_today": {
+        "name": "Pressure high today"
+      },
+      "pressure_low_today": {
+        "name": "Pressure low today"
+      },
+      "precipitation_yesterday": {
+        "name": "Precipitation yesterday"
+      },
+      "sunrise": {
+        "name": "Sunrise"
+      },
+      "sunset": {
+        "name": "Sunset"
+      },
+      "moon_phase": {
+        "name": "Moon phase"
+      },
+      "forecast_summary_current": {
+        "name": "Forecast summary current period"
+      },
+      "forecast_temperature_current": {
+        "name": "Forecast temperature current period"
+      },
+      "precipitation_probability_current": {
+        "name": "Precipitation probability current period"
+      },
+      "precipitation_amount_current": {
+        "name": "Precipitation amount current period"
+      },
+      "weather_summary": {
+        "name": "Weather summary"
+      },
+      "snow_amount": {
+        "name": "Snow amount"
+      },
+      "forecast_temperature": {
+        "name": "Forecast temperature"
+      },
+      "forecast_summary": {
+        "name": "Forecast summary"
+      },
+      "average_wind": {
+        "name": "Average wind"
+      },
+      "precipitation_amount": {
+        "name": "Precipitation amount"
+      },
+      "precipitation_probability": {
+        "name": "Precipitation probability"
+      }
+    }
+  }
+}
