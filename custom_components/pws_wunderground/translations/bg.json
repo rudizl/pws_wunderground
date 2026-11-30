@@ -56,7 +56,7 @@
         "data_description": {
           "language": "Език на текстовете и на имената на дните в прогнозата. Имената на обектите следват езика на Home Assistant.",
           "calendar_day_temperature": "Дневният максимум и минимум се взимат от полунощ до полунощ вместо от 7 до 7 ч.",
-          "fallback_station": "Когато станцията не отговаря, данните идват от най-близката работеща станция, докато тази се върне. До 288 допълнителни заявки на ден, докато трае."
+          "fallback_station": "Когато станцията не отговаря, данните идват от най-близката работеща станция, докато тази се върне. Около 288 допълнителни заявки на ден, докато трае."
         }
       }
     }
@@ -228,26 +228,49 @@
         "name": "Количество валеж в текущия период"
       },
       "weather_summary": {
-        "name": "Времето"
+        "name": "Времето {period}"
       },
       "snow_amount": {
-        "name": "Количество сняг"
+        "name": "Количество сняг {period}"
       },
       "forecast_temperature": {
-        "name": "Прогнозна температура"
+        "name": "Прогнозна температура {period}"
       },
       "forecast_summary": {
-        "name": "Прогноза"
+        "name": "Прогноза {period}"
       },
       "average_wind": {
-        "name": "Среден вятър"
+        "name": "Среден вятър {period}"
       },
       "precipitation_amount": {
-        "name": "Количество валеж"
+        "name": "Количество валеж {period}"
       },
       "precipitation_probability": {
-        "name": "Вероятност за валеж"
+        "name": "Вероятност за валеж {period}"
+      },
+      "precipitation_this_month": {
+        "name": "Валеж този месец"
+      },
+      "solar_radiation_high_today": {
+        "name": "Максимална слънчева радиация днес"
+      },
+      "uv_index_high_today": {
+        "name": "Максимален UV индекс днес"
       }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Weather Underground отхвърли API ключа."
+    },
+    "update_failed": {
+      "message": "Данните от Weather Underground не могат да се прочетат: {error}"
+    },
+    "setup_failed": {
+      "message": "Няма връзка с Weather Underground за настройка на станцията: {error}"
+    },
+    "location_unknown": {
+      "message": "Местоположението на станцията още не е известно, затова няма прогноза."
     }
   }
 }

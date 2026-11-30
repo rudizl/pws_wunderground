@@ -648,3 +648,68 @@ async def test_removing_the_entry_clears_the_repair_issue(
     assert await hass.config_entries.async_remove(config_entry.entry_id)
     await hass.async_block_till_done()
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_rain_this_month(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """The earlier days of the month from their history, plus today."""
+    month = load_fixture("live/history_daily_month.json")
+    earlier = sum(day["metric"]["precipTotal"] for day in month["observations"])
+    current = load_fixture("current.json")
+    current["observations"][0]["metric"]["precipTotal"] = 1.2
+    mock_api(aioclient_mock, current=current)
+    await setup_entry(hass, config_entry)
+
+    state = hass.states.get("sensor.ivarna103_precipitation_this_month")
+    assert float(state.state) == pytest.approx(earlier + 1.2, abs=0.01)
+    assert state.attributes["state_class"] == "total_increasing"
+    call = next(c for c in aioclient_mock.mock_calls if "history/daily" in str(c[1]))
+    assert call[1].query["startDate"] == "20261101"
+    assert call[1].query["endDate"] == "20261129"
+
+
+async def test_rain_this_month_on_the_first(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+    freezer,
+) -> None:
+    """On the first of the month there is no earlier day to read."""
+    freezer.move_to("2026-11-30 22:30:00+00:00")  # 00:30 on 1 December in Varna
+    current = load_fixture("current.json")
+    record = current["observations"][0]
+    record["obsTimeLocal"] = "2026-12-01 00:30:00"
+    record["epoch"] = NOW + 5 * 3600
+    record["metric"]["precipTotal"] = 0.4
+    today = _history(
+        "2026-12-01", NOW + 5 * 3600, [("00:25:00", -300, {"precipTotal": 0.3})]
+    )
+    mock_api(aioclient_mock, current=current, today=today)
+    await setup_entry(hass, config_entry)
+
+    assert _state(hass, "sensor.ivarna103_precipitation_this_month") == "0.4"
+    assert not [c for c in aioclient_mock.mock_calls if "history/daily" in str(c[1])]
+
+
+async def test_rain_this_month_waits_for_the_history(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+    freezer,
+) -> None:
+    """Without the month's history the sensor is unknown, then retried."""
+    from tests.conftest import HISTORY_DAILY_URL
+
+    mock_api(aioclient_mock, skip=(HISTORY_DAILY_URL,))
+    aioclient_mock.get(HISTORY_DAILY_URL, status=500)
+    await setup_entry(hass, config_entry)
+    assert _state(hass, "sensor.ivarna103_precipitation_this_month") == "unknown"
+
+    mock_api(aioclient_mock)
+    freezer.tick(3601)
+    await config_entry.runtime_data.observations.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, "sensor.ivarna103_precipitation_this_month") != "unknown"

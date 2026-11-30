@@ -56,7 +56,7 @@
         "data_description": {
           "language": "Language of the forecast texts and of the day names. Entity names follow the language of Home Assistant.",
           "calendar_day_temperature": "Take the daily high and low from midnight to midnight instead of 7 am to 7 am.",
-          "fallback_station": "When this station does not answer, read the nearest working station instead until it is back. Up to 288 extra API calls a day while that lasts."
+          "fallback_station": "When this station does not answer, read the nearest working station instead until it is back. About 288 extra API calls a day while that lasts."
         }
       }
     }
@@ -228,26 +228,49 @@
         "name": "Precipitation amount current period"
       },
       "weather_summary": {
-        "name": "Weather summary"
+        "name": "Weather summary {period}"
       },
       "snow_amount": {
-        "name": "Snow amount"
+        "name": "Snow amount {period}"
       },
       "forecast_temperature": {
-        "name": "Forecast temperature"
+        "name": "Forecast temperature {period}"
       },
       "forecast_summary": {
-        "name": "Forecast summary"
+        "name": "Forecast summary {period}"
       },
       "average_wind": {
-        "name": "Average wind"
+        "name": "Average wind {period}"
       },
       "precipitation_amount": {
-        "name": "Precipitation amount"
+        "name": "Precipitation amount {period}"
       },
       "precipitation_probability": {
-        "name": "Precipitation probability"
+        "name": "Precipitation probability {period}"
+      },
+      "precipitation_this_month": {
+        "name": "Precipitation this month"
+      },
+      "solar_radiation_high_today": {
+        "name": "Solar radiation high today"
+      },
+      "uv_index_high_today": {
+        "name": "UV index high today"
       }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Weather Underground rejected the API key."
+    },
+    "update_failed": {
+      "message": "Could not read Weather Underground: {error}"
+    },
+    "setup_failed": {
+      "message": "Could not reach Weather Underground to set up the station: {error}"
+    },
+    "location_unknown": {
+      "message": "The station's location is not known yet, so there is no forecast."
     }
   }
 }

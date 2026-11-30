@@ -165,3 +165,25 @@ async def test_forecast_kept_for_an_hour_while_the_api_fails(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert len(await _forecast(hass, "daily")) == 6
+
+
+async def test_forecast_feels_like(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Cold periods feel like their wind chill."""
+    mock_api(aioclient_mock)
+    await setup_entry(hass, config_entry)
+    forecast = load_fixture("forecast.json")["daypart"][0]
+
+    response = await hass.services.async_call(
+        "weather",
+        "get_forecasts",
+        {"entity_id": "weather.ivarna103", "type": "twice_daily"},
+        blocking=True,
+        return_response=True,
+    )
+    tonight = response["weather.ivarna103"]["forecast"][0]
+    assert forecast["temperature"][1] <= 16.1
+    assert tonight["apparent_temperature"] == forecast["temperatureWindChill"][1]

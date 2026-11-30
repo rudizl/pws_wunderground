@@ -33,6 +33,7 @@ HOST = "https://api.weather.com"
 CURRENT_URL = f"{HOST}/v2/pws/observations/current"
 TODAY_URL = f"{HOST}/v2/pws/observations/all/1day"
 HISTORY_URL = f"{HOST}/v2/pws/history/all"
+HISTORY_DAILY_URL = f"{HOST}/v2/pws/history/daily"
 SUMMARY_URL = f"{HOST}/v2/pws/dailysummary/7day"
 FORECAST_URL = f"{HOST}/v3/wx/forecast/daily/5day"
 NEAR_URL = f"{HOST}/v3/location/near"
@@ -63,6 +64,7 @@ def mock_api(
     current: dict[str, Any] | None = None,
     today: dict[str, Any] | None = None,
     history: dict[str, Any] | None = None,
+    month: dict[str, Any] | None = None,
     summary: dict[str, Any] | None = None,
     forecast: dict[str, Any] | None = None,
     near: dict[str, Any] | None = None,
@@ -74,6 +76,7 @@ def mock_api(
         CURRENT_URL: current or load_fixture("current.json"),
         TODAY_URL: today or load_fixture("live/rapid_1day.json"),
         HISTORY_URL: history or load_fixture("live/history_all.json"),
+        HISTORY_DAILY_URL: month or load_fixture("live/history_daily_month.json"),
         SUMMARY_URL: summary or load_fixture("summary.json"),
         FORECAST_URL: forecast or load_fixture("forecast.json"),
         NEAR_URL: near or load_fixture("live/location_near.json"),

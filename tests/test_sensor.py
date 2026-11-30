@@ -376,3 +376,39 @@ async def test_sun_and_moon_follow_the_local_day(
     assert (
         hass.states.get("sensor.ivarna103_moon_phase").state == forecast["moonPhase"][1]
     )
+
+
+async def test_period_names_are_translated(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """The name comes from the translation, the period from the API."""
+    hass.config.language = "bg"
+    mock_api(aioclient_mock)
+    await setup_entry(hass, config_entry)
+    await enable_all_entities(hass, config_entry)
+    forecast = load_fixture("forecast.json")
+
+    name = hass.states.get("sensor.ivarna103_forecast_summary_1d").attributes[
+        "friendly_name"
+    ]
+    assert name == f"IVARNA103 Прогноза {forecast['daypart'][0]['daypartName'][2]}"
+
+
+async def test_daily_highs_of_radiation_and_uv(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Today's highest radiation and UV index come from the daily summary."""
+    mock_api(aioclient_mock)
+    await setup_entry(hass, config_entry)
+    await enable_all_entities(hass, config_entry)
+    today = load_fixture("summary.json")["summaries"][-1]
+
+    radiation = hass.states.get("sensor.ivarna103_solar_radiation_high_today")
+    assert float(radiation.state) == today["solarRadiationHigh"]
+    assert radiation.attributes["unit_of_measurement"] == "W/m²"
+    uv = hass.states.get("sensor.ivarna103_uv_index_high_today")
+    assert float(uv.state) == today["uvHigh"]

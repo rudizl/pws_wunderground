@@ -124,3 +124,17 @@ async def test_pending_calibration_is_saved_on_unload_and_gone_after_removal(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert key not in hass_storage
+
+
+async def test_setup_error_is_translated(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """The retry reason has a translation key, not just English text."""
+    mock_api(aioclient_mock, skip=(CURRENT_URL,))
+    aioclient_mock.get(CURRENT_URL, status=500)
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert config_entry.error_reason_translation_key == "setup_failed"

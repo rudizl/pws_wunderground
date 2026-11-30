@@ -120,6 +120,18 @@ class WundergroundClient:
         )
         return self._records(body, "observations")
 
+    async def async_daily_history(
+        self, station_id: str, start: date, end: date
+    ) -> list[dict[str, Any]]:
+        """Return one summary per local day from start to end, at most 31 days."""
+        body = await self._station_request(
+            "/v2/pws/history/daily",
+            station_id,
+            startDate=start.strftime("%Y%m%d"),
+            endDate=end.strftime("%Y%m%d"),
+        )
+        return self._records(body, "observations")
+
     async def async_daily_summaries(self, station_id: str) -> list[dict[str, Any]]:
         """Return daily summaries of the last 7 days, the running day last."""
         body = await self._station_request("/v2/pws/dailysummary/7day", station_id)

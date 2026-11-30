@@ -240,6 +240,16 @@ OBSERVATION_SENSORS: Final[tuple[PwsSensorDescription, ...]] = (
         value=lambda coordinator: coordinator.rain_last_hour,
     ),
     PwsSensorDescription(
+        key="precipitation_this_month",
+        translation_key="precipitation_this_month",
+        object_id="precipitation_this_month",
+        device_class=SensorDeviceClass.PRECIPITATION,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        units=RAIN,
+        own_station_only=True,
+        value=lambda coordinator: coordinator.rain_this_month,
+    ),
+    PwsSensorDescription(
         key="precipitation_last_24h",
         translation_key="precipitation_last_24h",
         object_id="precipitation_last_24_hours",
@@ -404,6 +414,22 @@ SUMMARY_SENSORS: Final[tuple[PwsSensorDescription, ...]] = (
         SensorDeviceClass.ATMOSPHERIC_PRESSURE,
         PRESSURE,
         entity_registry_enabled_default=False,
+    ),
+    _extreme(
+        "solar_radiation_high_today",
+        "solarRadiationHigh",
+        SensorDeviceClass.IRRADIANCE,
+        native_unit_of_measurement=UnitOfIrradiance.WATTS_PER_SQUARE_METER,
+        entity_registry_enabled_default=False,
+    ),
+    PwsSensorDescription(
+        key="uv_index_high_today",
+        translation_key="uv_index_high_today",
+        object_id="uv_index_high_today",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UV_INDEX,
+        entity_registry_enabled_default=False,
+        value=_summarized("uvHigh"),
     ),
     PwsSensorDescription(
         key="precipitation_yesterday",
@@ -656,11 +682,18 @@ class ForecastPeriodSensor(PwsEntity[ForecastCoordinator], SensorEntity):
 
     @property
     def name(self) -> str | UndefinedType | None:
-        """Return the translated name followed by the name of the period."""
-        base = super().name
-        if not isinstance(base, str):
-            return base
-        return f"{base} {self._period_name}"
+        """Return the translated name with the name of the period in it.
+
+        The translation holds a {period} placeholder. The period's name comes
+        from the API and changes every day, so it is filled in here on each
+        state write rather than once, as Home Assistant does for names.
+        """
+        template = None
+        if self.platform_data is not None and (key := self._name_translation_key):
+            template = self.platform_data.platform_translations.get(key)
+        if template is None:
+            return f"{self.entity_description.key} {self._period_name}"
+        return template.replace("{period}", self._period_name)
 
     @property
     def _period_name(self) -> str:
