@@ -130,7 +130,8 @@ class PwsConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(  # type: ignore[arg-type,unused-ignore]
-                USER_SCHEMA, user_input
+                USER_SCHEMA,  # type: ignore[arg-type,unused-ignore]
+                user_input,
             ),
             errors=errors,
             description_placeholders=PLACEHOLDERS,
@@ -208,6 +209,7 @@ class PwsOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(  # type: ignore[arg-type,unused-ignore]
-                schema, self.config_entry.options
+                schema,  # type: ignore[arg-type,unused-ignore]
+                self.config_entry.options,
             ),
         )
