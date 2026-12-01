@@ -21,6 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import SpeedConverter, TemperatureConverter
 
+from .comfort import feels_like
 from .condition import station_condition
 from .const import CONF_CALENDAR_DAY_TEMPERATURE
 from .coordinator import ForecastCoordinator, ObservationCoordinator, PwsConfigEntry
@@ -248,18 +249,35 @@ class PwsWeather(PwsEntity[ObservationCoordinator], WeatherEntity):
         return entry
 
     def _feels_like(self, forecast: Forecast, period: int) -> float | None:
-        """Return the forecast wind chill or heat index, where one applies."""
+        """Return how the period's temperature feels, from its wind and humidity.
+
+        Computed here rather than taken from the API: for a day part the API
+        gives the wind chill of its coldest hour, so a 5 °C day "felt like"
+        -9 °C.
+        """
         temperature = forecast.daypart("temperature", period)
         if not isinstance(temperature, (int, float)):
             return None
-        unit = 0 if self.coordinator.metric else 1
-        wind_chill = forecast.daypart("temperatureWindChill", period)
-        heat_index = forecast.daypart("temperatureHeatIndex", period)
-        if temperature <= WIND_CHILL_MAX[unit] and wind_chill is not None:
-            return float(wind_chill)
-        if temperature >= HEAT_INDEX_MIN[unit] and heat_index is not None:
-            return float(heat_index)
-        return float(temperature)
+        wind = forecast.daypart("windSpeed", period)
+        humidity = forecast.daypart("relativeHumidity", period)
+        wind = wind if isinstance(wind, (int, float)) else None
+        humidity = humidity if isinstance(humidity, (int, float)) else None
+        if self.coordinator.metric:
+            return round(feels_like(float(temperature), wind, humidity))
+        felt = feels_like(
+            _celsius(float(temperature)),
+            None
+            if wind is None
+            else SpeedConverter.convert(
+                wind, UnitOfSpeed.MILES_PER_HOUR, UnitOfSpeed.KILOMETERS_PER_HOUR
+            ),
+            humidity,
+        )
+        return round(
+            TemperatureConverter.convert(
+                felt, UnitOfTemperature.CELSIUS, UnitOfTemperature.FAHRENHEIT
+            )
+        )
 
     async def async_forecast_daily(self) -> list[WeatherForecast] | None:
         """Return one entry per day.

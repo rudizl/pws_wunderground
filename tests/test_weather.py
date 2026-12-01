@@ -10,6 +10,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 
+from custom_components.pws_wunderground.comfort import feels_like
 from tests.conftest import load_fixture, mock_api, setup_entry
 
 WEATHER = "weather.ivarna103"
@@ -172,10 +173,14 @@ async def test_forecast_feels_like(
     aioclient_mock: AiohttpClientMocker,
     config_entry: MockConfigEntry,
 ) -> None:
-    """Cold periods feel like their wind chill."""
+    """Each period feels like its own temperature in its own wind.
+
+    The API's wind chill of a day part is that of its coldest hour; a 5 °C
+    day in light wind must not feel like -9 °C.
+    """
     mock_api(aioclient_mock)
     await setup_entry(hass, config_entry)
-    forecast = load_fixture("forecast.json")["daypart"][0]
+    daypart = load_fixture("forecast.json")["daypart"][0]
 
     response = await hass.services.async_call(
         "weather",
@@ -184,6 +189,21 @@ async def test_forecast_feels_like(
         blocking=True,
         return_response=True,
     )
-    tonight = response["weather.ivarna103"]["forecast"][0]
-    assert forecast["temperature"][1] <= 16.1
-    assert tonight["apparent_temperature"] == forecast["temperatureWindChill"][1]
+    periods = response["weather.ivarna103"]["forecast"]
+    by_period = dict(zip(range(1, 12), periods, strict=True))
+    for period, entry in by_period.items():
+        expected = round(
+            feels_like(
+                daypart["temperature"][period],
+                daypart["windSpeed"][period],
+                daypart["relativeHumidity"][period],
+            )
+        )
+        assert entry["apparent_temperature"] == expected, period
+
+    # Thursday's day part: 5 °C in an 18 km/h wind
+    assert daypart["temperature"][6] == 5
+    assert daypart["temperatureWindChill"][6] == -9
+    assert by_period[6]["apparent_temperature"] == 1
+    # Tonight: -3 °C in a 28 km/h wind, close to the API's own figure
+    assert by_period[1]["apparent_temperature"] == -10

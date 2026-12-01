@@ -71,6 +71,37 @@
     "binary_sensor": {
       "station_offline": {
         "name": "Станцията не предава"
+      },
+      "frost_tonight": {
+        "name": "Слана тази нощ",
+        "state_attributes": {
+          "night": {
+            "name": "Нощ"
+          },
+          "low": {
+            "name": "Минимум"
+          },
+          "cloud_cover": {
+            "name": "Облачност"
+          },
+          "wind_speed": {
+            "name": "Скорост на вятъра"
+          }
+        }
+      },
+      "ice_risk": {
+        "name": "Опасност от поледица",
+        "state_attributes": {
+          "reason": {
+            "name": "Причина",
+            "state": {
+              "precipitation": "Валеж при температура около нулата",
+              "freezing_precipitation": "Леден дъжд или суграшица в прогнозата",
+              "wet_surfaces": "Замръзване на мокри повърхности",
+              "hoar_frost": "Скреж"
+            }
+          }
+        }
       }
     },
     "sensor": {
