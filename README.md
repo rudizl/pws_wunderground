@@ -18,7 +18,9 @@ Requires Home Assistant 2025.8 or newer.
 For each station there is one device with:
 
 - a **weather entity** with the station's current values and a daily and a
-  twice-daily forecast, with the "feels like" temperature of each period;
+  twice-daily forecast, with the "feels like" temperature of each period
+  (wind chill in the cold, heat index in the heat, worked out from the
+  period's temperature, wind and humidity);
 - **sensors** for everything the station reports: temperature, dew point,
   heat index, wind chill, humidity, pressure, wind speed, gust and direction,
   rain rate, rain today, solar radiation and UV index;
@@ -33,6 +35,7 @@ For each station there is one device with:
   12-hour period (summary, temperature, rain chance and amount);
 - a **Station offline** binary sensor, and a repair issue after an hour of
   silence that clears by itself when the station reports again;
+- **Frost tonight** and **Ice risk** binary sensors (see below);
 - sensors per forecast day and per 12-hour period. These are off by default
   because the weather entity carries the same forecast. Enable the ones you
   want on the device page.
@@ -66,6 +69,24 @@ Radiation sensors read differently (Ecowitt stations derive W/m² from a lux
 reading). The integration learns what yours shows on clear days and scales
 the ratio by it. That takes a week of data to start. The **Solar sensor
 calibration** diagnostic sensor shows the factor.
+
+## Frost and ice
+
+Two binary sensors, from data the integration already has:
+
+- **Frost tonight** is on when the forecast low of the night that is running
+  or comes next is 0 °C or below, or 3 °C or below with at most 40% cloud and
+  wind up to 15 km/h. Under a clear, calm sky the ground gets colder than the
+  air at 2 m, so frost forms above zero. The attributes show the night and
+  its forecast.
+- **Ice risk** is on when the air at the station is 1 °C or below and there
+  is water to freeze. The `reason` attribute says which: precipitation now,
+  freezing rain or sleet in the forecast for now, rain from the last 24 hours
+  on the ground with the air below zero, or saturated air below zero (hoar
+  frost and rime).
+
+They are rules of thumb, not a road weather service: the station does not
+measure the ground or the road.
 
 ## Installation
 
@@ -153,6 +174,8 @@ few minutes, so a reading can be up to that much older than the refresh.
   words ("Tuesday night"), in the forecast language, so their names change
   every day.
 - Fog is shown once the air has stayed saturated and calm for 15 minutes.
+- The pressure change over 3 hours has the unit `hPa/3h` (`inHg/3h`) and no
+  pressure device class, so Home Assistant does not convert it as a pressure.
 - The solar sensor calibration needs a week of mostly clear days to start,
   and only learns while the forecast has little cloud.
 - Only English and Bulgarian translations ship with the integration.

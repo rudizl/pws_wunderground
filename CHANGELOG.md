@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.2.0
+
+- Frost tonight: a binary sensor from the forecast of the coming night, on
+  at a low of 0 °C or below, or up to 3 °C under a clear, calm sky.
+- Ice risk: a binary sensor from the station and the forecast for now, with
+  the reason (precipitation, freezing rain or sleet, wet surfaces freezing,
+  hoar frost).
+- The "feels like" temperature of each forecast period is worked out from its
+  temperature, wind and humidity (wind chill or heat index). The API's figure
+  for a day part was the wind chill of its coldest hour, so a 5 °C day felt
+  like -9 °C.
+- The pressure change over 3 hours has the unit `hPa/3h` (`inHg/3h`), so a
+  card can tell it from a change per hour. Home Assistant asks once to fix
+  the unit of its long-term statistics.
+
 ## v1.1.0
 
 - Rain this month: a new sensor, from the station's daily history (one call

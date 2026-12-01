@@ -59,7 +59,9 @@ RAIN_RATE: Final[UnitPair] = (
     UnitOfVolumetricFlux.INCHES_PER_HOUR,
 )
 PRESSURE: Final[UnitPair] = (UnitOfPressure.MBAR, UnitOfPressure.INHG)
-PRESSURE_CHANGE: Final[UnitPair] = (UnitOfPressure.HPA, UnitOfPressure.INHG)
+# A change over 3 hours, in a unit that says so: no pressure device class,
+# whose units cannot carry the period
+PRESSURE_CHANGE: Final[UnitPair] = ("hPa/3h", "inHg/3h")
 ALTITUDE: Final[UnitPair] = (UnitOfLength.METERS, UnitOfLength.FEET)
 # The forecast gives snow in centimetres, not millimetres, in metric units
 SNOW: Final[UnitPair] = (

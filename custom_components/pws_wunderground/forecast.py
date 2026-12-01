@@ -105,6 +105,15 @@ class Forecast:
         """Index of the 12-hour period that is running now."""
         return 1 if self.daypart("iconCode", 0) is None else 0
 
+    @property
+    def coming_night(self) -> int | None:
+        """Index of the night that is running now or comes next."""
+        for period in range(self.current_period, self.days * 2):
+            day_or_night = self.daypart("dayOrNight", period)
+            if day_or_night == "N" or (day_or_night is None and period % 2):
+                return period
+        return None
+
     def current(self, field: str) -> Any:
         """Return a daypart field of the running period."""
         return self.daypart(field, self.current_period)

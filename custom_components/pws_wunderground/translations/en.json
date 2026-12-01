@@ -71,6 +71,37 @@
     "binary_sensor": {
       "station_offline": {
         "name": "Station offline"
+      },
+      "frost_tonight": {
+        "name": "Frost tonight",
+        "state_attributes": {
+          "night": {
+            "name": "Night"
+          },
+          "low": {
+            "name": "Low"
+          },
+          "cloud_cover": {
+            "name": "Cloud cover"
+          },
+          "wind_speed": {
+            "name": "Wind speed"
+          }
+        }
+      },
+      "ice_risk": {
+        "name": "Ice risk",
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "precipitation": "Precipitation at freezing point",
+              "freezing_precipitation": "Freezing rain or sleet in the forecast",
+              "wet_surfaces": "Wet surfaces freezing",
+              "hoar_frost": "Hoar frost"
+            }
+          }
+        }
       }
     },
     "sensor": {

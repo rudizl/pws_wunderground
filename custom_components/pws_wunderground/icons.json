@@ -6,6 +6,18 @@
         "state": {
           "off": "mdi:access-point-network"
         }
+      },
+      "frost_tonight": {
+        "default": "mdi:snowflake-thermometer",
+        "state": {
+          "off": "mdi:thermometer"
+        }
+      },
+      "ice_risk": {
+        "default": "mdi:car-traction-control",
+        "state": {
+          "off": "mdi:road-variant"
+        }
       }
     },
     "sensor": {
