@@ -29,7 +29,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.typing import StateType, UndefinedType
+from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
 from .const import FORECAST_SENSOR_DAYS
@@ -683,7 +683,7 @@ class ForecastPeriodSensor(PwsEntity[ForecastCoordinator], SensorEntity):
         )
 
     @property
-    def name(self) -> str | UndefinedType | None:
+    def name(self) -> str:
         """Return the translated name with the name of the period in it.
 
         The translation holds a {period} placeholder. The period's name comes
