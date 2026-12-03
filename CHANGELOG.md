@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.1
+
+- Stop using the deprecated `UndefinedType` alias, which Home Assistant
+  2026.11 warns about and 2027.12 removes.
+
 ## v1.2.0
 
 - Frost tonight: a binary sensor from the forecast of the coming night, on
