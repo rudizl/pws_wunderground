@@ -716,9 +716,10 @@ class ForecastPeriodSensor(PwsEntity[ForecastCoordinator], SensorEntity):
         if forecast is None:
             return None
         field = self.entity_description.field
-        value: StateType
         if self.entity_description.per_daypart:
             value = forecast.daypart(field, self._index)
         else:
             value = forecast.daily(field, self._index)
-        return value
+        if isinstance(value, str | int | float):
+            return value
+        return None
