@@ -1,3 +1,6 @@
 pytest-homeassistant-custom-component
 mypy
 ruff
+# habluetooth 10 renamed recover_adapter, which the newer test plugin on
+# Python 3.14 still patches. Python 3.13 resolves an older plugin and is fine.
+habluetooth<10; python_version >= "3.14"
