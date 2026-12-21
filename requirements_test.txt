@@ -1,3 +1,5 @@
 pytest-homeassistant-custom-component
 mypy
 ruff
+# habluetooth 10 renamed recover_adapter, which the test plugin still patches
+habluetooth<10
